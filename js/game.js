@@ -11,7 +11,8 @@
     4: ['#0B1612', '#1F4A3A', '#5F9A6A', '#D4EAD0'], // Arkansas: deep forest
     5: ['#1E120A', '#7A4320', '#D9913A', '#F7E2B8'], // Oklahoma: dusty orange
     6: ['#16161C', '#4C4F5C', '#C9A74A', '#EFE6C8'], // Kansas: wheat under storm grey
-    7: ['#0E1A2B', '#3A6EA8', '#9CC7E8', '#F4F8FB']  // Colorado: snow and sky
+    7: ['#0E1A2B', '#3A6EA8', '#9CC7E8', '#F4F8FB'], // Colorado: snow and sky
+    shop: ['#140A1E', '#8B2FC9', '#3FE08A', '#F4E9FF'] // Da Shop: blacklight purple and neon green
   };
   let PAL = PALS[1], palId = 1;
   function setPal(id) { PAL = PALS[id]; palId = id; }
@@ -25,6 +26,11 @@
   const FAM = '"Press Start 2P", monospace';
   function R(x, y, w, h, c) { ctx.fillStyle = PAL[c]; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
   function txt(s, x, y, c = 0, size = 8) { ctx.fillStyle = PAL[c]; ctx.font = size + 'px ' + FAM; ctx.textBaseline = 'top'; ctx.fillText(s, x, y); }
+  // 3x5 pixel font for tiny signs
+  const MINI = { D: '110101101101110', A: '010101111101101', S: '011100010001110', H: '101101111101101', O: '010101101101010', P: '110101110100100' };
+  function mini(s, x, y, c) {
+    [...s].forEach((ch, i) => { const g = MINI[ch]; if (!g) return; for (let k = 0; k < 15; k++) if (g[k] === '1') R(x + i * 4 + (k % 3), y + 1 + Math.floor(k / 3), 1, 1, c); });
+  }
   const rnd = (a, b) => a + Math.random() * (b - a);
   const ri = (a, b) => Math.floor(rnd(a, b + 1));
   const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -61,7 +67,9 @@
     marlowe: m4(3, 3, 0, 3, 0, 0, 'eyes', 'cap'),
     agent: m4(0, 3, 3, 1, 0, 0, 'shades', 'hair'),
     voss: m4(1, 3, 0, 0, 1, 0, 'shades', 'hair'),
-    kask: m4(0, 3, 1, 0, 1, 0, 'eyes', 'cap')
+    kask: m4(0, 3, 1, 0, 1, 0, 'eyes', 'cap'),
+    plug: m4(2, 1, 0, 1, 2, 0, 'shades', 'beanie'),
+    lefty: m4(0, 3, 1, 2, 3, 1, 'eyes', 'afro')
   };
   function charRows(look, dir, frame) {
     const L = LOOKS[look], hat = HATS[L.hat];
@@ -99,15 +107,40 @@
     drink: { name: 'ENERGY DRINK', price: 6, hazePct: 0.4 },
     tea: { name: 'SWEET TEA', price: 11, hazePct: 0.85 },
     drops: { name: 'EYE DROPS', price: 8, cure: true },
-    brew: { name: 'COLD BREW', price: 20, revive: 0.4 }
+    brew: { name: 'COLD BREW', price: 20, revive: 0.4 },
+    // ---- Da Shop stock ----
+    gummies: { name: 'GUMMIES', price: 9, cat: 'EDIBLES', icon: 'gummy', healPct: 0.45, desc: 'Sour gummy bears. Heals 45% CHILL.' },
+    brownie: { name: 'BROWNIE', price: 16, cat: 'EDIBLES', icon: 'brownie', healPct: 1, desc: "Grandma's recipe. Heals ALL of one crew member's CHILL." },
+    cookie: { name: 'COSMIC COOKIE', price: 24, cat: 'EDIBLES', icon: 'cookie', party: 0.5, desc: 'Big enough to share. Heals the WHOLE crew 50%.' },
+    papers: { name: 'PAPERS', price: 4, cat: 'WRAPS', icon: 'papers', craft: true, desc: 'Rolling papers. ROLL IT UP for a JOINT. Two make a CROSS JOINT.' },
+    cone: { name: 'PRE-ROLL CONE', price: 6, cat: 'WRAPS', icon: 'cone', craft: true, desc: 'Already shaped. Easier JOINT roll, no spreading.' },
+    hemp: { name: 'HEMP WRAP', price: 8, cat: 'WRAPS', icon: 'wrap', craft: true, desc: 'Thick and slow. ROLL IT UP for a BLUNT (ultimate).' },
+    spoon: { name: 'SPOON PIPE', price: 25, cat: 'PIPES', icon: 'spoon', key: true, desc: 'Glass spoon pipe. Lets you PACK IT for a PACKED BOWL.' },
+    bong: { name: 'GLASS BONG', price: 60, cat: 'PIPES', icon: 'bong', key: true, desc: 'Two feet of glass. PACK IT for a PACKED BONG (ultimate).' },
+    screens: { name: 'PIPE SCREENS', price: 3, cat: 'PIPES', icon: 'screen', craft: true, desc: 'Every pack uses one screen.' },
+    mango: { name: 'MANGO JUICE', price: 8, cat: 'E-JUICE', icon: 'juice', hazePct: 0.5, desc: 'Mango e-juice. Restores 50% HAZE.' },
+    mint: { name: 'MINT ICE', price: 14, cat: 'E-JUICE', icon: 'juice2', hazePct: 1, cureDry: true, desc: 'Ice cold. Full HAZE and cures COTTONMOUTH.' },
+    chaser: { name: 'CLOUD CHASER', price: 30, cat: 'E-JUICE', icon: 'chaser', ult: 'hurricane', desc: 'Competition juice. Powers the HAZE HURRICANE ultimate.' },
+    grinder: { name: 'GOLD GRINDER', price: 90, cat: 'SPECIALS', icon: 'grinder', key: true, perk: 'hit', desc: '24 karat. Whole crew +2 HIT. Grinding is easier.' },
+    lighter: { name: 'LUCKY LIGHTER', price: 50, cat: 'SPECIALS', icon: 'lighter', key: true, perk: 'luck', desc: 'Never fails. Crew +3 LUCK. Bigger sweet spots.' },
+    bomb: { name: 'SMOKE BOMB', price: 14, cat: 'SPECIALS', icon: 'bomb', bomb: true, desc: 'Battle only. Dazes every enemy for a turn.' },
+    munchie: { name: 'MUNCHIE BOX', price: 45, cat: 'SPECIALS', icon: 'box', party: 1, cureAll: true, desc: 'Snacks for days. Full CHILL for the whole crew, cures all.' },
+    // ---- crafted in the mini-games ----
+    joint: { name: 'JOINT', cat: 'CRAFTED', icon: 'joint', hazePct: 0.6, hotAdd: 30, desc: '+60% HAZE. In a fight, +30 HOTBOX.' },
+    bowl: { name: 'PACKED BOWL', cat: 'CRAFTED', icon: 'bowl', hazePct: 0.6, hotAdd: 30, cureDry: true, desc: '+60% HAZE, cures COTTONMOUTH. In a fight, +30 HOTBOX.' },
+    blunt: { name: 'BLUNT', cat: 'CRAFTED', icon: 'blunt', ult: 'blunt', desc: 'Powers the BLUNT FORCE ultimate.' },
+    cross: { name: 'CROSS JOINT', cat: 'CRAFTED', icon: 'cross', ult: 'cross', desc: 'Powers the MIGHTY CROSS JOINT ultimate.' },
+    packed: { name: 'PACKED BONG', cat: 'CRAFTED', icon: 'bongp', ult: 'bongrip', desc: 'Powers the GODLY BONG RIP ultimate.' }
   };
-  const ITEM_ORDER = ['chips', 'burrito', 'gumbo', 'drink', 'tea', 'drops', 'brew'];
+  const ITEM_ORDER = ['chips', 'burrito', 'gumbo', 'drink', 'tea', 'drops', 'brew', 'gummies', 'brownie', 'cookie', 'munchie', 'mango', 'mint', 'bomb', 'joint', 'bowl', 'blunt', 'cross', 'packed', 'chaser', 'papers', 'cone', 'hemp', 'screens'];
+  const SHOP_CATS = ['EDIBLES', 'WRAPS', 'PIPES', 'E-JUICE', 'SPECIALS'];
+  const catItems = c => Object.keys(ITEMS).filter(k => ITEMS[k].cat === c);
   const SKILLS = {
     ring: { name: 'SMOKE RING', cost: 3, tgt: 'enemy', strain: 'HYBRID', power: 1, stun: 0.35, text: 'blows a SMOKE RING!' },
     screen: { name: 'SMOKE SCREEN', cost: 4, tgt: 'party', fx: 'screen', text: 'throws up a SMOKE SCREEN!' },
     burst: { name: 'CLOUD BURST', cost: 6, tgt: 'all', strain: 'INDICA', power: 0.9, text: 'lets out a CLOUD BURST!' },
     pass: { name: 'PUFF PUFF PASS', cost: 3, tgt: 'ally', fx: 'pass', text: 'passes it to' },
-    dragon: { name: 'DRAGON EXHALE', hot: true, tgt: 'all', power: 2.4, text: 'unleashes DRAGON EXHALE!' },
+    dragon: { name: 'DRAGON EXHALE', full: 'DRAGON EXHALE', hot: true, anim: 'dragon', tgt: 'all', power: 2.4, text: 'unleashes DRAGON EXHALE!' },
     wave: { name: 'HAZE WAVE', cost: 5, tgt: 'all', strain: 'INDICA', power: 0.5, stun: 0.3, text: 'sends out a HAZE WAVE!' },
     getaway: { name: 'GETAWAY', cost: 3, tgt: 'none', fx: 'flee', text: 'floors it!' },
     kitchen: { name: 'KITCHEN SMOKE', cost: 5, tgt: 'party', fx: 'heal', pct: 0.35, text: 'cooks up KITCHEN SMOKE!' },
@@ -117,8 +150,14 @@
     ember: { name: 'EMBER FLICK', cost: 3, tgt: 'enemy', strain: 'SATIVA', power: 0.6, burn: 3, text: 'flicks a hot EMBER!' },
     pick: { name: 'PICKPOCKET', cost: 2, tgt: 'enemy', fx: 'steal', text: 'goes for their pockets!' },
     slow: { name: 'SLOW BURN', cost: 4, tgt: 'party', fx: 'regen', text: 'lights a SLOW BURN!' },
-    wisdom: { name: 'OLD WISDOM', cost: 5, tgt: 'party', fx: 'cure', text: 'shares some OLD WISDOM.' }
+    wisdom: { name: 'OLD WISDOM', cost: 5, tgt: 'party', fx: 'cure', text: 'shares some OLD WISDOM.' },
+    // ---- ULTIMATES: need a full HOTBOX plus the crafted item ----
+    cross: { name: 'MIGHTY CROSS', full: 'MIGHTY CROSS JOINT', hot: true, ult: 'cross', anim: 'cross', tgt: 'all', power: 3, stun: 1, text: 'sparks up the MIGHTY CROSS JOINT!' },
+    bongrip: { name: 'GODLY BONG RIP', full: 'GODLY BONG RIP', hot: true, ult: 'packed', anim: 'bong', tgt: 'all', power: 1.8, heal: true, text: 'takes a GODLY BONG RIP!' },
+    blunt: { name: 'BLUNT FORCE', full: 'BLUNT FORCE', hot: true, ult: 'blunt', anim: 'blunt', tgt: 'enemy', power: 4.8, text: 'swings the BLUNT FORCE!' },
+    hurricane: { name: 'HAZE HURRICANE', full: 'HAZE HURRICANE', hot: true, ult: 'chaser', anim: 'hurricane', tgt: 'all', power: 0.95, hits: 6, text: 'whips up a HAZE HURRICANE!' }
   };
+  const ULTS = ['cross', 'bongrip', 'blunt', 'hurricane'];
   // base / grow: [chill, haze, hit, guard, speed, luck]
   const CREW = {
     puf: { name: 'PUF', msg: 'PUFINTON', full: 'McDANIELS', role: 'TALKER', look: 'puf', base: [30, 10, 6, 3, 5, 5], grow: [7, 3, 2, 1, 1, 1], weapon: { name: 'VAPE BLASTER', strain: 'SATIVA', kind: 'one', power: 1, verb: 'fires the VAPE BLASTER!' }, skills: [['ring', 1], ['screen', 1, 'screen'], ['burst', 3], ['pass', 6]] },
@@ -428,16 +467,21 @@
   const pl = { tx: 6, ty: 19, dir: 'up', moving: false, prog: 0, frame: 0 };
   const SAVE_KEY = '1211-save-v2';
   function freshGame() {
-    return { ch: 1, lv: 1, xp: 0, cash: 10, inv: { chips: 2, burrito: 0, gumbo: 0, drink: 1, tea: 0, drops: 0, brew: 0 }, party: ['puf'], members: { puf: { chill: 30, haze: 10 } }, flags: {}, safe: 0, bonus: 0 };
+    return { ch: 1, lv: 1, xp: 0, cash: 10, inv: { chips: 2, burrito: 0, gumbo: 0, drink: 1, tea: 0, drops: 0, brew: 0 }, keys: {}, party: ['puf'], members: { puf: { chill: 30, haze: 10 } }, flags: {}, safe: 0, bonus: 0 };
   }
   function stats(id) {
     const c = CREW[id], L = G.lv - 1, b = c.base, g = c.grow;
-    return { maxChill: b[0] + g[0] * L, maxHaze: b[1] + g[1] * L + G.bonus * 2, hit: b[2] + g[2] * L, guard: b[3] + g[3] * L, spd: b[4] + g[4] * L, luck: b[5] + g[5] * L + G.bonus };
+    const K = G.keys || {};
+    return { maxChill: b[0] + g[0] * L, maxHaze: b[1] + g[1] * L + G.bonus * 2, hit: b[2] + g[2] * L + (K.grinder ? 2 : 0), guard: b[3] + g[3] * L, spd: b[4] + g[4] * L, luck: b[5] + g[5] * L + G.bonus + (K.lighter ? 3 : 0) };
   }
+  const hasKey = k => !!(G.keys && G.keys[k]);
   function activeIds() { return G.party.slice(0, 3); }
   function skillsOf(id, inBattle) {
     const list = CREW[id].skills.filter(([k, lv, flag]) => G.lv >= lv && (!flag || G.flags[flag])).map(([k]) => Object.assign({ id: k }, SKILLS[k]));
-    if (inBattle && id === 'puf' && B && B.hot >= 100) list.push(Object.assign({ id: 'dragon' }, SKILLS.dragon));
+    if (inBattle && B && B.hot >= 100) {
+      if (id === 'puf') list.push(Object.assign({ id: 'dragon' }, SKILLS.dragon));
+      ULTS.forEach(k => { if (G.inv[SKILLS[k].ult] > 0) list.push(Object.assign({ id: k }, SKILLS[k])); });
+    }
     return list;
   }
   async function join(id, text) {
@@ -455,10 +499,58 @@
     f(0, 0, C.w - 1, 0, 'P'); f(0, C.h - 1, C.w - 1, C.h - 1, 'P'); f(0, 0, 0, C.h - 1, 'P'); f(C.w - 1, 0, C.w - 1, C.h - 1, 'P');
     C.build(f, s);
     if (G && G.flags['rare' + n]) for (let y = 0; y < C.h; y++) for (let x = 0; x < C.w; x++) if (m[y][x] === 'r') m[y][x] = 'w';
+    const ds = shopSpot(n, m); s(ds[0], ds[1], 'G'); s(ds[0] + 1, ds[1], 'g');
     return m;
   }
-  function loadChapter(n) { G.ch = n; CH = CHAPTERS[n]; setPal(n); map = buildMap(n); }
+  // Da Shop storefront: the open patch of plain ground closest to the chapter start, so it never blocks a path.
+  const shopSpots = {};
+  function shopSpot(n, m) {
+    if (shopSpots[n]) return shopSpots[n];
+    const C = CHAPTERS[n], H_ = m.length, W_ = m[0].length;
+    const ppl = [C.host, C.npc].filter(Boolean), keep = [[C.start[0], C.start[1]], [C.spot[0], C.spot[1]]];
+    const blocked = (x, y, extra) => x < 0 || y < 0 || y >= H_ || x >= W_ || BLOCK.has(m[y][x]) || ppl.some(p => p.x === x && p.y === y) || (extra && extra.some(([a, b]) => a === x && b === y));
+    const flood = extra => {
+      const seen = new Set([C.start[0] + ',' + C.start[1]]), q = [[C.start[0], C.start[1]]];
+      while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (!seen.has(k) && !blocked(nx, ny, extra)) { seen.add(k); q.push([nx, ny]); } } }
+      return seen;
+    };
+    const base = flood(null);
+    const rank = t => t === '.' || t === ',' ? 0 : t === 'w' || t === '=' ? 12 : -1;
+    let best = null, bd = 1e9;
+    for (let y = 1; y < H_ - 2; y++) for (let x = 1; x < W_ - 2; x++) {
+      const r1 = rank(m[y][x]), r2 = rank(m[y][x + 1]);
+      if (r1 < 0 || r2 < 0 || !base.has(x + ',' + (y + 1)) || rank(m[y + 1][x]) < 0) continue;
+      if (keep.some(([a, b]) => (a === x || a === x + 1) && b === y)) continue;
+      if ([...ppl, C.boss].some(p => Math.abs(p.x - x) + Math.abs(p.y - y) < 3)) continue;
+      const d = Math.abs(x - C.start[0]) + Math.abs(y - C.start[1]) + r1 + r2 + (m[y][x] === 'r' || m[y][x + 1] === 'r' ? 99 : 0);
+      if (d >= bd) continue;
+      const after = flood([[x, y], [x + 1, y]]);
+      if (after.size !== base.size - [[x, y], [x + 1, y]].filter(([a, b]) => base.has(a + ',' + b)).length) continue;
+      bd = d; best = [x, y];
+    }
+    return (shopSpots[n] = best || [C.start[0] + 1, C.start[1] - 2]);
+  }
+  // ---- Da Shop interior (10x9 tiles = exactly one screen) ----
+  const SHOP_ROWS = [
+    'ZZZZZZZZZZ',
+    '11F22F33FY',
+    'FFFFFFFFFF',
+    '4FFUUUFFFJ',
+    '4FFFFFFFFJ',
+    'FFFFFFFFFF',
+    '55FFFFFFFY',
+    'FFFFFFFFFF',
+    'ZZZZMZZZZZ'
+  ];
+  const SHELF_CAT = { 1: 'EDIBLES', 2: 'WRAPS', 3: 'PIPES', 4: 'E-JUICE', 5: 'SPECIALS' };
+  const SHOP_NPCS = [
+    { kind: 'plug', x: 4, y: 2, look: 'plug', name: 'DA PLUG' },
+    { kind: 'lefty', x: 8, y: 4, look: 'lefty', name: 'LEFTY' }
+  ];
+  let inShop = null; // { map, x, y, dir } of the street outside while we're inside
+  function loadChapter(n) { G.ch = n; CH = CHAPTERS[n]; setPal(n); map = buildMap(n); inShop = null; }
   function npcs() {
+    if (inShop) return SHOP_NPCS.slice();
     const out = [];
     if (CH.host) out.push(Object.assign({ kind: 'host' }, CH.host));
     if (CH.npc) out.push(Object.assign({ kind: 'npc' }, CH.npc));
@@ -466,18 +558,19 @@
     return out;
   }
   function npcAt(x, y) { return npcs().find(n => n.x === x && n.y === y); }
-  const BLOCK = new Set(['~', 'P', 'f', 'X', '#', 'R', 'N', 'D', 'K', 'k', 'T', 'V', 'W', 'm', 'S', '^', 'o', 'Q', 'b', 'h', 'L', 'O', 'C']);
+  const BLOCK = new Set(['~', 'P', 'f', 'X', '#', 'R', 'N', 'D', 'K', 'k', 'T', 'V', 'W', 'm', 'S', '^', 'o', 'Q', 'b', 'h', 'L', 'O', 'C', 'G', 'g', 'Z', '1', '2', '3', '4', '5', 'U', 'J', 'Y']);
   function walkable(x, y) {
     if (!map[y] || x < 0 || x >= map[y].length) return false;
     if (BLOCK.has(map[y][x])) return false;
     return !npcAt(x, y);
   }
   function save() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ G, pos: { x: pl.tx, y: pl.ty, dir: pl.dir } })); return true; } catch (e) { return false; }
+    const pos = inShop ? { x: inShop.x, y: inShop.y, dir: inShop.dir } : { x: pl.tx, y: pl.ty, dir: pl.dir };
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ G, pos })); return true; } catch (e) { return false; }
   }
   function readSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
   function applyState(data) {
-    G = data.G; loadChapter(G.ch);
+    G = data.G; G.keys = G.keys || {}; loadChapter(G.ch);
     pl.tx = data.pos.x; pl.ty = data.pos.y; pl.dir = data.pos.dir || 'down'; pl.moving = false; pl.prog = 0;
   }
 
@@ -533,6 +626,44 @@
       case 'L': R(x, y, 16, 16, 0); R(x + 6, y + 3, 4, 10, (f >> 5) % 2 && tx % 2 ? 2 : 3); R(x + 7, y + 2, 2, 1, 3); R(x + 6, y + 6, 4, 1, 1); break;
       case 'O': R(x, y, 16, 16, 3); for (let i = 2; i < 16; i += 4) R(x + i, y, 1, 16, 1); R(x, y, 1, 16, 0); R(x + 15, y, 1, 16, 0); if (ty === 8) { R(x, y, 16, 3, 1); R(x, y + 3, 16, 1, 0); } break;
       case 'C': R(x, y, 16, 16, 1); for (let i = 3; i < 16; i += 4) R(x, y + i, 16, 1, 0); R(x + 6, y + 5, 4, 4, 3); break;
+      // ---- Da Shop storefront (outside) ----
+      case 'G': {
+        R(x, y, 16, 16, 0); R(x, y + 6, 16, 1, 1);
+        const on = (f >> 4) % 4 !== 0;
+        mini('DA', x + 6, y, on ? 3 : 1);
+        R(x + 3, y + 7, 10, 9, 1); R(x + 4, y + 8, 8, 8, 2); R(x + 8, y + 8, 1, 8, 0); R(x + 10, y + 12, 1, 2, 0);
+        if ((f >> 5) % 2) { R(x + 5, y + 10, 2, 1, 3); }
+      } break;
+      case 'g': {
+        R(x, y, 16, 16, 0); R(x, y + 6, 16, 1, 1);
+        mini('SHOP', x, y, (f >> 4) % 4 !== 0 ? 3 : 1);
+        R(x + 2, y + 8, 12, 7, 1); R(x + 3, y + 9, 10, 5, 0);
+        R(x + 4, y + 10, 2, 3, 2); R(x + 7, y + 11, 2, 2, 3); R(x + 10, y + 10, 2, 3, 2);
+        R(x, y + 15, 16, 1, 1);
+      } break;
+      // ---- Da Shop interior ----
+      case 'F': R(x, y, 16, 16, 0); R(x, y, 16, 1, 1); R(x, y, 1, 16, 1); if ((tx + ty) % 2) { R(x + 4, y + 4, 1, 1, 1); R(x + 11, y + 11, 1, 1, 1); } break;
+      case 'Z': R(x, y, 16, 16, 1); for (let i = 3; i < 16; i += 5) R(x, y + i, 16, 1, 0); for (let i = (ty % 2) * 5; i < 16; i += 10) R(x + i, y, 1, 16, 0); if (ty === 0) R(x, y + 14, 16, 2, ((f >> 3) + tx) % 9 ? 2 : 3); break;
+      case 'M': R(x, y, 16, 16, 0); R(x + 1, y + 2, 14, 12, 2); for (let i = 4; i < 14; i += 3) R(x + 2, y + i, 12, 1, 0); if ((f >> 4) % 2) { R(x + 6, y + 6, 4, 1, 3); R(x + 7, y + 7, 2, 1, 3); } break;
+      case '1': case '2': case '3': case '4': case '5': {
+        R(x, y, 16, 16, 1); R(x, y + 1, 16, 15, 0); R(x + 1, y + 7, 14, 1, 3); R(x + 1, y + 14, 14, 1, 3);
+        const k = +t, a = (tx * 3 + ty) % 2;
+        for (let r = 0; r < 2; r++) {
+          const yy = y + 2 + r * 7;
+          if (k === 1) { R(x + 2, yy + 1, 4, 4, 2); R(x + 7, yy + 2, 3, 3, 3); R(x + 11, yy + 1, 3, 4, a ? 2 : 3); }
+          if (k === 2) { for (let i = 0; i < 4; i++) R(x + 2 + i * 3, yy, 2, 5, i % 2 ? 3 : 2); }
+          if (k === 3) { R(x + 2, yy + 2, 4, 3, 2); R(x + 5, yy + 3, 3, 1, 2); R(x + 10, yy, 2, 5, 3); R(x + 9, yy + 3, 4, 2, 3); }
+          if (k === 4) { for (let i = 0; i < 3; i++) { R(x + 2 + i * 5, yy + 1, 3, 4, i === 1 ? 3 : 2); R(x + 3 + i * 5, yy, 1, 1, 3); } }
+          if (k === 5) { R(x + 2, yy + 1, 4, 4, 3); R(x + 3, yy + 2, 2, 2, 2); R(x + 9, yy + 1, 4, 4, 2); if (((f >> 3) + r) % 6 === 0) { R(x + 12, yy - 1, 1, 3, 3); R(x + 11, yy, 3, 1, 3); } }
+        }
+      } break;
+      case 'U': R(x, y, 16, 16, 0); R(x, y + 3, 16, 4, 3); R(x, y + 7, 16, 9, 2); for (let i = 9; i < 16; i += 3) R(x, y + i, 16, 1, 0); if (tx === 4) { R(x + 4, y, 8, 4, 1); R(x + 5, y + 1, 6, 2, 0); R(x + 6, y + 1, (f >> 4) % 2 ? 4 : 2, 1, 2); } break;
+      case 'J': R(x, y, 16, 16, 0); R(x + 1, y + 1, 14, 14, 3); R(x + 2, y + 2, 12, 12, 1); if (ty === 3) { R(x + 4, y + 5, 8, 4, 3); R(x + 6, y + 6, 4, 2, 2); } else { R(x + 3, y + 4, 10, 2, 3); R(x + 11, y + 4, 2, 2, 2); R(x + 5, y + 9, 5, 4, 0); R(x + 6, y + 10, 3, 2, 2); } break;
+      case 'Y': {
+        R(x, y, 16, 16, 0); R(x + 5, y + 13, 6, 3, 1); R(x + 6, y + 2, 4, 11, 1); R(x + 7, y + 1, 2, 1, 1);
+        const b1 = 11 - ((f >> 3) % 9), b2 = 11 - ((f >> 3) + 4) % 9;
+        R(x + 7, y + 2 + b1, 2, 2, 2); R(x + 6, y + 2 + b2, 3, 2, 3);
+      } break;
       default: R(x, y, 16, 16, 0);
     }
   }
@@ -603,12 +734,18 @@
     if (n === 'puff') noise(t, 0.35, 0.07);
     if (n === 'heal') [72, 76, 79].forEach((m, i) => tone(mtof(m), t + i * 0.06, 0.1, 'triangle', 0.08));
     if (n === 'level') [60, 64, 67, 72].forEach((m, i) => tone(mtof(m + 12), t + i * 0.08, 0.12, 'square', 0.05));
+    if (n === 'buy') { tone(1320, t, 0.06, 'square', 0.05); tone(1760, t + 0.07, 0.14, 'square', 0.05); noise(t + 0.02, 0.08, 0.05); }
+    if (n === 'door') { tone(220, t, 0.08, 'triangle', 0.1); tone(330, t + 0.09, 0.12, 'triangle', 0.1); }
+    if (n === 'boom') { noise(t, 0.6, 0.3); tone(120, t, 0.5, 'square', 0.07, 40); }
+    if (n === 'ult') [60, 67, 72, 79, 84].forEach((m, i) => tone(mtof(m), t + i * 0.07, 0.16, 'square', 0.05));
+    if (n === 'bubble') { tone(rnd(300, 600), t, 0.05, 'sine', 0.06, rnd(700, 1000)); }
     if (n === 'encounter') [72, 67, 72, 67, 72].forEach((m, i) => tone(mtof(m), t + i * 0.06, 0.06, 'square', 0.05));
   }
   const SONGS = {
     world: { bpm: 92, lead: [69, 0, 72, 0, 76, 0, 74, 0, 72, 0, 0, 69, 0, 0, 0, 0, 67, 0, 71, 0, 74, 0, 72, 71, 69, 0, 0, 0, 64, 0, 0, 0], bass: [45, 0, 57, 0, 45, 0, 52, 0, 41, 0, 53, 0, 41, 0, 48, 0, 43, 0, 55, 0, 43, 0, 50, 0, 40, 0, 52, 0, 40, 0, 47, 0] },
     battle: { bpm: 150, lead: [64, 0, 67, 0, 71, 0, 69, 67, 66, 0, 62, 0, 64, 0, 0, 0, 60, 0, 64, 0, 67, 0, 66, 64, 62, 0, 66, 0, 71, 0, 69, 0], bass: [40, 40, 52, 40, 40, 52, 40, 52, 38, 38, 50, 38, 38, 50, 38, 50, 36, 36, 48, 36, 36, 48, 36, 48, 38, 38, 50, 38, 47, 47, 50, 52], drum: [1, 0, 1, 0] },
     boss: { bpm: 168, lead: [76, 0, 75, 76, 0, 71, 0, 0, 74, 0, 72, 74, 0, 69, 0, 0, 72, 0, 71, 72, 0, 67, 0, 0, 71, 0, 69, 71, 72, 74, 75, 0], bass: [40, 52, 40, 52, 40, 52, 40, 52, 38, 50, 38, 50, 38, 50, 38, 50, 36, 48, 36, 48, 36, 48, 36, 48, 35, 47, 35, 47, 35, 47, 40, 52], drum: [1, 0, 1, 1] },
+    shop: { bpm: 78, lead: [72, 0, 0, 75, 0, 79, 0, 0, 77, 0, 75, 0, 72, 0, 0, 0, 70, 0, 0, 74, 0, 77, 0, 0, 75, 0, 74, 0, 70, 0, 0, 0], bass: [48, 0, 0, 48, 55, 0, 0, 0, 44, 0, 0, 44, 51, 0, 0, 0, 46, 0, 0, 46, 53, 0, 0, 0, 43, 0, 0, 43, 50, 0, 0, 0], drum: [1, 0, 0, 0, 0, 0, 1, 0] },
     end: { bpm: 80, lead: [72, 0, 76, 0, 79, 0, 76, 0, 77, 0, 0, 74, 0, 0, 0, 0, 72, 0, 74, 0, 76, 0, 79, 81, 79, 0, 0, 0, 72, 0, 0, 0], bass: [48, 0, 55, 0, 48, 0, 55, 0, 53, 0, 60, 0, 53, 0, 60, 0, 45, 0, 52, 0, 45, 0, 52, 0, 43, 0, 50, 0, 43, 0, 50, 0] }
   };
   function setSong(n, trans = 0) { const s = SONGS[n] || null; if (s === song && trans === songTrans) return; song = s; songTrans = trans; step = 0; if (AC) nextT = AC.currentTime + 0.08; }
@@ -627,7 +764,7 @@
 
   // ================= UI primitives =================
   let state = 'boot', tick = 0, busy = false, B = null;
-  const ui = { text: null, menu: null, panel: null, flash: 0, target: null };
+  const ui = { text: null, menu: null, panel: null, flash: 0, target: null, reveal: null, pop: null, fade: 0 };
   const timers = [], puffs = [], popups = [];
   const wait = f => new Promise(res => timers.push({ f, res }));
   function wrap(text, n = 18) {
@@ -743,6 +880,349 @@
       else { await say(CH.host.bye, CH.host.name); return; }
     }
   }
+  // ================= DA SHOP =================
+  async function doorFade(fn) {
+    for (let i = 1; i <= 8; i++) { ui.fade = i / 8; await wait(2); }
+    fn();
+    for (let i = 7; i >= 0; i--) { ui.fade = i / 8; await wait(2); }
+  }
+  async function enterShop() {
+    sfx('door');
+    await doorFade(() => {
+      inShop = { map, x: pl.tx, y: pl.ty, dir: 'down' };
+      map = SHOP_ROWS.map(r => r.split('')); setPal('shop');
+      pl.tx = 4; pl.ty = 7; pl.dir = 'up'; pl.moving = false; pl.prog = 0;
+      setSong('shop');
+    });
+    if (!G.flags.shopIntro) {
+      G.flags.shopIntro = true;
+      await talk([['DA PLUG', 'Shh. Get in, get in. Welcome to DA SHOP.'], ['DA PLUG', 'Task Force thinks this is a vacuum repair place. Every state, same door, same Plug. Do not ask how.'], ['DA PLUG', 'EDIBLES, WRAPS, PIPES, E-JUICE and the SPECIAL stuff. Check the shelves or talk to me at the counter.'], ['LEFTY', 'Yo! I run the rolling table. I can teach you to ROLL IT UP and PACK IT.'], ['LEFTY', 'Craft a BLUNT, a CROSS JOINT or a PACKED BONG and you unlock an ULTIMATE move. Fill the HOTBOX in a fight and let it rip.']]);
+    } else await say(pick(['Welcome back to DA SHOP.', 'Puf! My favorite customer.', 'Door was not locked. It never is for you.']), 'DA PLUG');
+  }
+  async function exitShop() {
+    sfx('door');
+    await doorFade(() => {
+      const o = inShop; inShop = null; map = o.map; setPal(G.ch);
+      pl.tx = o.x; pl.ty = o.y; pl.dir = 'down'; pl.moving = false; pl.prog = 0;
+      setSong('world', TRANS[G.ch]);
+    });
+    G.safe = Math.max(G.safe, 2);
+  }
+  const SELL = { joint: 6, bowl: 5, blunt: 12, cross: 12, packed: 10 };
+  async function plugTalk() {
+    while (true) {
+      await say(pick(['What you need, Puf?', 'Fresh stock came in this morning.', 'Cash only. Obviously.', 'Browse all you want. Just do not touch the lava lamps.']), 'DA PLUG', true);
+      const i = await menu(['BUY', 'SELL', 'TALK', 'LEAVE'], { x: 84, y: 6, w: 72 });
+      ui.text = null;
+      if (i === 0) { const c = await menu(SHOP_CATS, { x: 52, y: 6, w: 104 }); if (c >= 0) await browse(SHOP_CATS[c]); }
+      else if (i === 1) await sellMenu();
+      else if (i === 2) {
+        G.flags.pt = (G.flags.pt || 0) + 1;
+        await say(['EDIBLES heal CHILL. The COSMIC COOKIE heals the whole crew at once.', 'E-JUICE refills HAZE. MINT ICE also fixes cottonmouth.', 'Buy a pipe once and it is yours forever. Every pack needs a PIPE SCREEN though.', 'The GOLD GRINDER and the LUCKY LIGHTER make your whole crew stronger. Forever.', 'Roll something PERFECT at the table and Lefty slips you a free extra.', 'I buy what you craft. Lefty rolls better than you, but I will not tell him that.'][G.flags.pt % 6], 'DA PLUG');
+      } else { await say(pick(['Stay out of the tall grass.', 'Tell nobody. Tell everybody.', 'Come back with more cash.']), 'DA PLUG'); return; }
+    }
+  }
+  async function browse(cat) {
+    const ids = catItems(cat);
+    let idx = 0;
+    while (true) {
+      const j = await menu(ids.map(id => ITEMS[id].name), { start: idx, costs: ids.map(id => ITEMS[id].key && hasKey(id) ? 'OWN' : '$' + ITEMS[id].price), info: ids, title: cat });
+      if (j < 0) return;
+      idx = j;
+      const id = ids[j], it = ITEMS[id];
+      if (it.key && hasKey(id)) { await say('You already own the ' + it.name + '.', 'DA PLUG'); continue; }
+      if (G.cash < it.price) { await say(`That is $${it.price}. You have $${G.cash}. Go shake down a patrol.`, 'DA PLUG'); continue; }
+      G.cash -= it.price;
+      if (it.key) G.keys[id] = true; else G.inv[id] = (G.inv[id] || 0) + 1;
+      const perk = it.perk === 'hit' ? ' The whole crew gets +2 HIT.' : it.perk === 'luck' ? ' The whole crew gets +3 LUCK.' : '';
+      await reveal(id, (it.key ? `Got the ${it.name}!` : `Got ${it.name}!`) + perk);
+    }
+  }
+  async function sellMenu() {
+    while (true) {
+      const ids = Object.keys(SELL).filter(id => G.inv[id] > 0);
+      if (!ids.length) { await say('Nothing I want. Roll something at the table and bring it to me.', 'DA PLUG'); return; }
+      const j = await menu(ids.map(id => ITEMS[id].name + ' x' + G.inv[id]), { costs: ids.map(id => '$' + SELL[id]) });
+      if (j < 0) return;
+      const id = ids[j]; G.inv[id]--; G.cash += SELL[id]; sfx('buy');
+      await say(`Sold a ${ITEMS[id].name} for $${SELL[id]}. You have $${G.cash}.`, 'DA PLUG');
+    }
+  }
+  async function reveal(id, text) {
+    ui.reveal = { icon: ITEMS[id].icon, t: 0 }; sfx('buy');
+    await wait(40);
+    await say(text);
+    ui.reveal = null;
+  }
+  function itemPop(id) {
+    ui.pop = { icon: ITEMS[id].icon, t: 0 };
+    for (let k = 0; k < 6; k++) puff(80 + rnd(-10, 10), 70 + rnd(-4, 4), rnd(-0.3, 0.3), rnd(-0.5, -0.2), rnd(3, 5), 3, 40);
+  }
+  async function leftyTalk() {
+    G.flags.lt = (G.flags.lt || 0) + 1;
+    await say(['Hit the table behind me to ROLL IT UP or PACK IT. Or use CRAFT on your burner phone anywhere.', 'ROLL IT UP: mash A to grind, tap A in the zone to spread, then punch in the arrows to roll.', 'PACK IT: catch the green nugs, dodge the seeds, tamp in the sweet spot, then HOLD A and let go in the green.', 'Two PAPERS make a CROSS JOINT. That is the MIGHTY CROSS JOINT ultimate. It hits every enemy and knocks them silly.', 'A PACKED BONG gives you the GODLY BONG RIP. Big damage and it fully heals the crew.', 'A BLUNT gives you BLUNT FORCE, the hardest single hit in the game. CLOUD CHASER juice powers the HAZE HURRICANE.', 'Ultimates need a FULL HOTBOX. Look under SMOKE in a fight.'][G.flags.lt % 7], 'LEFTY');
+    if (G.flags.lt === 1) {
+      await say('Here, first two are on me.', 'LEFTY');
+      G.inv.papers = (G.inv.papers || 0) + 2; sfx('ok');
+      await say('Got 2 PAPERS.');
+    }
+  }
+
+  // ================= crafting & mini-games =================
+  async function craftMenu() {
+    while (true) {
+      const i = await menu(['ROLL IT UP', 'PACK IT', 'HOW TO', 'DONE'], { x: 60, y: 6, w: 96 });
+      if (i === 0) await rollMenu();
+      else if (i === 1) await packMenu();
+      else if (i === 2) await talk([['LEFTY', 'ROLL IT UP: mash A to grind, tap A in the zone to spread, then press the arrows to roll.'], ['LEFTY', 'PACK IT: catch nugs, dodge seeds, tamp in the sweet spot, then HOLD A and let go in the green.'], ['LEFTY', 'Score 85 or more and you get a bonus one. Under 25 and it falls apart.']]);
+      else return;
+    }
+  }
+  const ROLLS = [
+    { label: 'JOINT', mat: 'papers', n: 1, kind: 'papers', out: 'joint' },
+    { label: 'CONE JOINT', mat: 'cone', n: 1, kind: 'cone', out: 'joint' },
+    { label: 'BLUNT', mat: 'hemp', n: 1, kind: 'hemp', out: 'blunt' },
+    { label: 'CROSS JOINT', mat: 'papers', n: 2, kind: 'cross', out: 'cross' }
+  ];
+  async function rollMenu() {
+    const j = await menu(ROLLS.map(o => o.label), { costs: ROLLS.map(o => (G.inv[o.mat] || 0) >= o.n ? 'OK' : 'NEED') });
+    if (j < 0) return;
+    const o = ROLLS[j];
+    if ((G.inv[o.mat] || 0) < o.n) { await say(`You need ${o.n} ${ITEMS[o.mat].name}${o.n > 1 ? 'S' : ''}. DA PLUG sells them.`); return; }
+    G.inv[o.mat] -= o.n;
+    const sc = await runMini(rollGame(o.kind, o.label));
+    await craftResult(sc, o.out, o.label);
+  }
+  async function packMenu() {
+    const opts = [{ label: 'PACK A BOWL', pipe: 'spoon', out: 'bowl', kind: 'bowl' }, { label: 'PACK THE BONG', pipe: 'bong', out: 'packed', kind: 'bong' }];
+    const j = await menu(opts.map(o => o.label), { costs: opts.map(o => hasKey(o.pipe) && G.inv.screens > 0 ? 'OK' : 'NEED') });
+    if (j < 0) return;
+    const o = opts[j];
+    if (!hasKey(o.pipe)) { await say(`You need a ${ITEMS[o.pipe].name} first. Check the PIPES shelf.`); return; }
+    if (!(G.inv.screens > 0)) { await say('You need a PIPE SCREEN. They are $3 on the PIPES shelf.'); return; }
+    G.inv.screens--;
+    const sc = await runMini(packGame(o.kind));
+    await craftResult(sc, o.out, o.kind === 'bong' ? 'bong load' : 'bowl');
+  }
+  async function craftResult(score, out, label) {
+    G.flags.best = Math.max(G.flags.best || 0, score);
+    if (score < 25) { sfx('hurt'); await say(`It fell apart... ${score} points. That ${label.toLowerCase()} is a total loss.`); return; }
+    const n = score >= 85 ? 2 : 1;
+    G.inv[out] = (G.inv[out] || 0) + n;
+    const grade = score >= 85 ? 'PERFECT!' : score >= 55 ? 'CLEAN!' : 'SLOPPY, BUT IT WORKS.';
+    await reveal(out, `${grade} ${score} points. Got ${n > 1 ? '2 ' : 'a '}${ITEMS[out].name}${n > 1 ? 'S' : ''}!` + (n > 1 ? ' Lefty slips you a bonus one.' : ''));
+  }
+  let MG = null;
+  function runMini(def) {
+    return new Promise(res => {
+      const prev = state;
+      MG = Object.assign({ t: 0, pt: 0, shake: 0, parts: [] }, def);
+      MG.finish = sc => { MG.result = clamp(Math.round(sc), 0, 100); MG.ending = 90; sfx(MG.result >= 55 ? 'level' : 'ok'); };
+      MG.resolve = () => { const sc = MG.result; waiter = null; MG = null; state = prev; res(sc); };
+      state = 'mini';
+      waiter = b => { if (MG && !MG.ending && MG.press) MG.press(MG, b); };
+    });
+  }
+  function stepMini() {
+    const g = MG; g.t++; g.pt++;
+    if (g.shake) g.shake--;
+    for (let i = g.parts.length - 1; i >= 0; i--) { const p = g.parts[i]; p.x += p.vx; p.y += p.vy; p.vy += p.g || 0; if (--p.life <= 0) g.parts.splice(i, 1); }
+    if (g.ending) { if (--g.ending <= 0) g.resolve(); return; }
+    g.step(g);
+  }
+  const ARW = ['up', 'right', 'down', 'left'];
+  function arrowGlyph(dir, x, y, c) {
+    for (let i = 0; i < 5; i++) {
+      const w = 1 + i * 2;
+      if (dir === 'up') R(x + 4 - i, y + i, w, 1, c);
+      if (dir === 'down') R(x + 4 - i, y + 8 - i, w, 1, c);
+      if (dir === 'left') R(x + i, y + 4 - i, 1, w, c);
+      if (dir === 'right') R(x + 8 - i, y + 4 - i, 1, w, c);
+    }
+    if (dir === 'up' || dir === 'down') R(x + 3, dir === 'up' ? y + 5 : y, 3, 4, c); else R(dir === 'left' ? x + 5 : x, y + 3, 4, 3, c);
+  }
+  function miniHud(title, line, frac) {
+    box(0, 0, 160, 26); txt(title, 6, 5, 1); txt(line, 6, 15, 0);
+    if (frac !== undefined) { R(0, 26, 160, 3, 0); R(0, 27, Math.round(160 * clamp(frac, 0, 1)), 1, 2); }
+  }
+  // ---- ROLL IT UP: grind -> spread -> roll ----
+  function rollGame(kind, label) {
+    const hard = { papers: 1, cone: 0.8, hemp: 1.3, cross: 1.5 }[kind];
+    const seqN = { papers: 4, cone: 3, hemp: 5, cross: 6 }[kind];
+    return {
+      kind, label, phase: 'intro', g: 0, rot: 0, scores: [], spots: [], zone: 0, pos: 20, dir: 1,
+      seq: Array.from({ length: seqN }, () => pick(ARW)), si: 0, miss: 0,
+      next(ph) { this.phase = ph; this.pt = 0; },
+      step(m) {
+        if (m.phase === 'intro' && m.pt > 70) m.next('grind');
+        if (m.phase === 'grind') {
+          if (m.t % 3 === 0 && m.g > 0) m.parts.push({ x: 80 + rnd(-10, 10), y: 92, vx: rnd(-0.3, 0.3), vy: rnd(0.2, 0.6), g: 0.05, life: 30, c: 2 });
+          if (m.pt >= 190) { m.scores.push(Math.min(100, m.g)); m.next(kind === 'cone' ? 'roll' : 'spread'); }
+        }
+        if (m.phase === 'spread') {
+          const sp = 2.1 * hard; m.pos += m.dir * sp;
+          if (m.pos > 140) { m.pos = 140; m.dir = -1; } if (m.pos < 20) { m.pos = 20; m.dir = 1; }
+          if (m.pt > 400) { while (m.spots.length < 3) m.spots.push({ x: m.pos, acc: 0 }); }
+          if (m.spots.length >= 3 && !m.wait) { m.wait = 30; m.scores.push(m.spots.reduce((a, s) => a + s.acc, 0) / 3); }
+          if (m.wait && --m.wait === 0) m.next('roll');
+        }
+        if (m.phase === 'roll') {
+          if (m.si >= m.seq.length && !m.wait) { m.wait = 50; const used = m.pt; m.scores.push(Math.max(0, 100 - 18 * m.miss - Math.max(0, Math.floor((used - 60) / 10)))); }
+          if (m.pt > 300 && m.si < m.seq.length && !m.wait) { const left = m.seq.length - m.si; m.si = m.seq.length; m.miss += 0; m.wait = 50; m.scores.push(Math.max(0, 100 - 18 * m.miss - 25 * left)); }
+          if (m.wait && --m.wait === 0) m.finish(m.scores.reduce((a, b) => a + b, 0) / m.scores.length);
+        }
+      },
+      press(m, b) {
+        if (m.phase === 'grind' && b === 'a') { m.g += hasKey('grinder') ? 9 : 6.5; m.rot += 0.5; sfx('blip'); for (let k = 0; k < 3; k++) m.parts.push({ x: 80 + rnd(-24, 24), y: 66 + rnd(-20, 20), vx: rnd(-1, 1), vy: rnd(-1, 0.5), g: 0.08, life: 25, c: 2 }); }
+        if (m.phase === 'spread' && b === 'a' && m.spots.length < 3) {
+          const zc = [44, 80, 116][m.spots.length], zw = (hasKey('lighter') ? 22 : 16) / hard;
+          const d = Math.abs(m.pos - zc);
+          const acc = d <= zw / 2 ? 100 - (d / (zw / 2)) * 25 : Math.max(0, 70 - (d - zw / 2) * 4);
+          m.spots.push({ x: m.pos, acc }); sfx(acc > 70 ? 'ok' : 'blip'); if (acc < 40) m.shake = 8;
+        }
+        if (m.phase === 'roll' && m.si < m.seq.length && ARW.includes(b)) {
+          if (b === m.seq[m.si]) { m.si++; sfx('ok'); for (let k = 0; k < 4; k++) m.parts.push({ x: 40 + m.si * (80 / m.seq.length), y: 72, vx: rnd(-0.5, 0.5), vy: rnd(-1, -0.3), life: 20, c: 3 }); }
+          else { m.miss++; m.shake = 10; sfx('hurt'); }
+        }
+      },
+      draw(m) {
+        R(0, 0, 160, 144, 1);
+        for (let y = 36; y < 144; y += 9) R(0, y, 160, 1, 0);
+        const sh = m.shake ? (m.shake % 4 < 2 ? 2 : -2) : 0;
+        ctx.save(); ctx.translate(sh, 0);
+        if (m.phase === 'intro') {
+          box(10, 40, 140, 64); txt('ROLL IT UP', 40, 50, 1); txt(label, 80 - label.length * 4, 66, 0);
+          drawIcon(kind === 'hemp' ? 'wrap' : kind === 'cone' ? 'cone' : 'papers', 72, 78, 1);
+        }
+        if (m.phase === 'grind') {
+          discPx(80, 66, 30, 0); discPx(80, 66, 28, 3); discPx(80, 66, 22, hasKey('grinder') ? 3 : 2); discPx(80, 66, 20, 0);
+          for (let k = 0; k < 10; k++) { const a = m.rot + k * Math.PI / 5; R(80 + Math.cos(a) * 14 - 1, 66 + Math.sin(a) * 14 - 1, 3, 3, 3); R(80 + Math.cos(a + 0.3) * 7 - 1, 66 + Math.sin(a + 0.3) * 7 - 1, 2, 2, 2); }
+          discPx(80, 66, 4, 1);
+          const pile = Math.min(100, m.g) / 100;
+          ellipse(80, 118, Math.round(6 + 24 * pile), Math.max(1, Math.round(1 + 4 * pile)), 2);
+          miniHud('1 GRIND', 'MASH A!', 1 - m.pt / 190);
+          bar(20, 132, 120, Math.min(100, m.g) / 100, 2);
+        }
+        if (m.phase === 'spread' || (m.phase === 'roll' && kind !== 'cone')) {
+          const prog = m.phase === 'roll' ? m.si / m.seq.length : 0;
+          const ph = Math.round(26 - 18 * prog);
+          const cy = 76;
+          if (kind === 'cross') { R(76, cy - 34, 8, 30, 3); R(77, cy - 33, 6, 28, 3); }
+          R(20, cy - ph / 2, 120, ph, kind === 'hemp' ? 2 : 3); R(20, cy - ph / 2, 120, 1, 0); R(20, cy + ph / 2 - 1, 120, 1, 0);
+          if (m.phase === 'spread') {
+            [44, 80, 116].forEach((zc, i) => { const zw = (hasKey('lighter') ? 22 : 16) / hard; if (i >= m.spots.length) { const c = i === m.spots.length && (tick >> 3) % 2 ? 1 : 0; R(zc - zw / 2, cy + 16, zw, 2, c); R(zc - zw / 2, cy + 14, 1, 4, c); R(zc + zw / 2 - 1, cy + 14, 1, 4, c); } });
+            R(m.pos - 1, cy - 22, 3, 8, 0); R(m.pos - 3, cy - 24, 7, 2, 0);
+          }
+          m.spots.forEach(s => { ellipse(Math.round(s.x), cy, 7, Math.max(1, Math.round(3 - 2 * prog)), 2); R(s.x - 2, cy - 1, 1, 1, 0); R(s.x + 2, cy, 1, 1, 0); });
+          if (m.phase === 'spread') miniHud('2 SPREAD', 'A IN THE ZONES', 1 - m.pt / 400);
+        }
+        if (m.phase === 'roll') {
+          if (kind === 'cone') { drawIcon('cone', 56, 40, 3); }
+          const n = m.seq.length, gap = 18, x0 = 80 - (n * gap) / 2 + 4;
+          box(x0 - 8, 104, n * gap + 8, 22);
+          m.seq.forEach((d, i) => { const c = i < m.si ? 2 : i === m.si ? ((tick >> 3) % 2 ? 0 : 1) : 0; arrowGlyph(d, x0 + i * gap, 110, c); });
+          miniHud('3 ROLL', 'PRESS THE ARROWS', 1 - m.pt / 300);
+          if (m.miss) txt('MISS x' + m.miss, 56, 132, 3);
+        }
+        ctx.restore();
+        m.parts.forEach(p => R(p.x, p.y, 2, 2, p.c));
+      }
+    };
+  }
+  // ---- PACK IT: catch -> tamp -> pull ----
+  function packGame(kind) {
+    const bong = kind === 'bong', need = bong ? 12 : 8;
+    return {
+      kind, phase: 'intro', vx: 80, falling: [], got: 0, bad: 0, scores: [], needle: 0, nd: 1, fill: 0, wasHeld: false, pulled: false,
+      next(ph) { this.phase = ph; this.pt = 0; },
+      step(m) {
+        if (m.phase === 'intro' && m.pt > 70) m.next('catch');
+        if (m.phase === 'catch') {
+          if (held.left) m.vx -= 2.6; if (held.right) m.vx += 2.6; m.vx = clamp(m.vx, 14, 146);
+          if (m.pt % 20 === 0) m.falling.push({ x: rnd(16, 144), y: 30, v: rnd(1, 1.6) + (bong ? 0.3 : 0), seed: Math.random() < 0.28 });
+          for (let i = m.falling.length - 1; i >= 0; i--) {
+            const f = m.falling[i]; f.y += f.v;
+            if (f.y >= 112 && f.y < 122 && Math.abs(f.x - m.vx) < 13) {
+              m.falling.splice(i, 1);
+              if (f.seed) { m.bad++; m.shake = 8; sfx('hurt'); } else { m.got++; sfx('blip'); for (let k = 0; k < 3; k++) m.parts.push({ x: m.vx, y: 112, vx: rnd(-1, 1), vy: rnd(-1.5, -0.5), g: 0.1, life: 18, c: 2 }); }
+              continue;
+            }
+            if (f.y > 144) m.falling.splice(i, 1);
+          }
+          if (m.got >= need || m.pt > 660) { m.scores.push(Math.max(0, Math.min(100, (m.got / need) * 100) - m.bad * 12)); m.falling = []; m.next('tamp'); }
+        }
+        if (m.phase === 'tamp') {
+          m.needle += m.nd * (bong ? 2.4 : 2); if (m.needle > 80) { m.needle = 80; m.nd = -1; } if (m.needle < 0) { m.needle = 0; m.nd = 1; }
+          if (m.pt > 360 && !m.tamped) { m.tamped = true; m.scores.push(0); m.wait = 30; }
+          if (m.wait && --m.wait === 0) m.next('pull');
+        }
+        if (m.phase === 'pull') {
+          const h = !!held.a;
+          if (h && !m.pulled) { m.fill += bong ? 1.1 : 0.9; if (m.t % 4 === 0) m.parts.push({ x: 70 + rnd(-6, 6), y: 118, vx: 0, vy: -rnd(0.8, 1.6), life: 26, c: 3 }); if (m.t % 12 === 0) sfx('blip'); }
+          if (m.fill > 100 && !m.pulled) { m.pulled = true; m.cough = true; m.shake = 20; sfx('hurt'); m.scores.push(15); m.wait = 60; }
+          if (m.wasHeld && !h && !m.pulled && m.fill > 3) {
+            m.pulled = true; const lo = hasKey('lighter') ? 64 : 70, hi = 90, mid = (lo + hi) / 2;
+            const sc = m.fill >= lo && m.fill <= hi ? 100 - Math.abs(m.fill - mid) / ((hi - lo) / 2) * 20 : Math.max(0, 60 - Math.abs(m.fill - (m.fill < lo ? lo : hi)) * 2.5);
+            m.scores.push(sc); m.wait = 60; sfx('puff');
+            for (let k = 0; k < 16; k++) m.parts.push({ x: 80 + rnd(-30, 30), y: 60 + rnd(-20, 20), vx: rnd(-1, 1), vy: rnd(-1, 0), life: 50, c: 3, big: 1 });
+          }
+          m.wasHeld = h;
+          if (m.pt > 400 && !m.pulled) { m.pulled = true; m.scores.push(0); m.wait = 20; }
+          if (m.wait && --m.wait === 0) m.finish(m.scores.reduce((a, b) => a + b, 0) / m.scores.length);
+        }
+      },
+      press(m, b) {
+        if (m.phase === 'tamp' && b === 'a' && !m.tamped) {
+          m.tamped = true; const z0 = 52, zw = hasKey('lighter') ? 18 : 12;
+          const d = Math.abs(m.needle - (z0 + zw / 2));
+          m.scores.push(d <= zw / 2 ? 100 - d / (zw / 2) * 20 : Math.max(0, 70 - (d - zw / 2) * 3)); m.wait = 40; sfx('hit');
+        }
+      },
+      draw(m) {
+        R(0, 0, 160, 144, 1);
+        for (let x = 0; x < 160; x += 10) R(x, 30, 1, 114, 0);
+        const sh = m.shake ? (m.shake % 4 < 2 ? 2 : -2) : 0;
+        ctx.save(); ctx.translate(sh, 0);
+        if (m.phase === 'intro') { box(10, 40, 140, 64); txt('PACK IT', 52, 50, 1); txt(bong ? 'THE BONG' : 'A BOWL', bong ? 48 : 56, 66, 0); drawIcon(bong ? 'bong' : 'spoon', 72, 78, 1); }
+        if (m.phase === 'catch') {
+          m.falling.forEach(f => { if (f.seed) { R(f.x - 2, f.y - 3, 4, 6, 0); R(f.x - 1, f.y - 2, 2, 3, 3); } else { discPx(f.x, f.y, 4, 0); discPx(f.x, f.y, 3, 2); R(f.x - 1, f.y - 1, 1, 1, 3); } });
+          drawIcon(bong ? 'bong' : 'spoon', m.vx - 16, 108, 2);
+          miniHud('1 CATCH NUGS', 'DODGE SEEDS ' + m.got + '/' + need, 1 - m.pt / 660);
+        }
+        if (m.phase === 'tamp' || m.phase === 'pull') {
+          const bx = 30, by = 40;
+          drawIcon(m.phase === 'pull' ? (bong ? 'bongp' : 'bowl') : (bong ? 'bong' : 'spoon'), bx, by, 5);
+        }
+        if (m.phase === 'tamp') {
+          R(132, 34, 14, 88, 0); R(134, 36, 10, 84, 3);
+          const zw = hasKey('lighter') ? 18 : 12; R(134, 36 + 52, 10, zw, 2);
+          R(128, 36 + m.needle, 22, 3, 0); R(130, 37 + m.needle, 18, 1, 1);
+          const thumbY = m.tamped ? 46 : 30 + Math.sin(tick / 6) * 3;
+          R(bong ? 92 : 30, thumbY, 14, 16, 3); R(bong ? 92 : 30, thumbY, 14, 2, 0);
+          miniHud('2 TAMP', 'A IN THE GREEN', 1 - m.pt / 360);
+        }
+        if (m.phase === 'pull') {
+          R(132, 34, 14, 88, 0); R(134, 36, 10, 84, 3);
+          const lo = hasKey('lighter') ? 64 : 70; R(134, 120 - 90 * 0.84, 10, (90 - lo) * 0.84, 2);
+          R(134, 120 - Math.min(100, m.fill) * 0.84, 10, Math.min(100, m.fill) * 0.84 > 0 ? 2 : 0, 0);
+          R(135, 120 - Math.min(100, m.fill) * 0.84, 8, Math.min(100, m.fill) * 0.84, 1);
+          if (m.cough && (tick >> 3) % 2) txt('COUGH!', 44, 120, 3);
+          miniHud('3 PULL', 'HOLD A, LET GO', 1 - m.pt / 400);
+        }
+        ctx.restore();
+        m.parts.forEach(p => p.big ? discPx(p.x, p.y, 4, p.c) : R(p.x, p.y, 2, 2, p.c));
+      }
+    };
+  }
+  function drawMini() {
+    if (!MG) return;
+    MG.draw(MG);
+    if (MG.ending) {
+      const s = MG.result, g = s >= 85 ? 'PERFECT' : s >= 55 ? 'CLEAN' : s >= 25 ? 'SLOPPY' : 'BUSTED';
+      box(20, 50, 120, 40); txt(g, 80 - g.length * 4, 58, 1); const l = s + ' PTS'; txt(l, 80 - l.length * 4, 72, 0);
+    }
+  }
+
   async function npcTalk() {
     const N = CH.npc, k = 'npc' + G.ch;
     if (!G.flags[k]) {
@@ -783,6 +1263,18 @@
     const dx = { left: -1, right: 1 }[pl.dir] || 0, dy = { up: -1, down: 1 }[pl.dir] || 0;
     const x = pl.tx + dx, y = pl.ty + dy;
     const n = npcAt(x, y);
+    if (inShop) {
+      const t = map[y] && map[y][x];
+      if ((n && n.kind === 'plug') || t === 'U') return run(plugTalk);
+      if ((n && n.kind === 'lefty')) return run(leftyTalk);
+      if (t === 'J') return run(craftMenu);
+      if (SHELF_CAT[t]) return run(() => browse(SHELF_CAT[t]));
+      if (t === 'Y') return run(() => say('A lava lamp. You could watch this thing for an hour.'));
+      if (t === 'Z') return run(() => say(y === 0 ? 'Neon tubes buzz along the back wall. DA SHOP. Est. before 12/11.' : 'The door out is the mat at the bottom.'));
+      return;
+    }
+    if (map[y] && (map[y][x] === 'G')) return run(enterShop);
+    if (map[y] && (map[y][x] === 'g')) return run(() => say('DA SHOP. The window says OPEN, but only if you know where to look.'));
     if (n) {
       if (n.kind === 'host') return run(hostTalk);
       if (n.kind === 'npc') return run(npcTalk);
@@ -794,6 +1286,7 @@
   }
   async function onStep() {
     const t = map[pl.ty][pl.tx];
+    if (inShop) { if (t === 'M') await exitShop(); return; }
     if (t === 'r') {
       map[pl.ty][pl.tx] = 'w'; G.flags['rare' + G.ch] = true; G.bonus++; sfx('level');
       const names = ['', 'FLORIDA MANGO HAZE', 'BAMA BLUE DREAM', 'DELTA KUSH', 'OZARK OG', 'ROUTE 66 DIESEL', 'PRAIRIE GOLD', 'ROCKY MOUNTAIN HIGH'];
@@ -810,10 +1303,17 @@
       }
     }
   }
-  function invList() { return ITEM_ORDER.filter(id => G.inv[id] > 0).map(id => ({ id, label: ITEMS[id].name, cost: 'x' + G.inv[id] })); }
+  // battle=true hides crafting supplies and ultimate fuel (those are used from the SMOKE menu)
+  function invList(battle) { return ITEM_ORDER.filter(id => G.inv[id] > 0 && !(battle && (ITEMS[id].craft || ITEMS[id].ult))).map(id => ({ id, label: ITEMS[id].name, cost: 'x' + G.inv[id] })); }
   // apply an item to a party member; actor is the battle actor (optional)
   function applyItem(id, memberId, actor) {
     const it = ITEMS[id], st = stats(memberId), cur = G.members[memberId], nm = CREW[memberId].msg;
+    if (it.party) {
+      const list = actor ? B.party.filter(a => !a.ko).map(a => a.id) : G.party;
+      list.forEach(mid => { const s2 = stats(mid), c = G.members[mid]; c.chill = Math.min(s2.maxChill, c.chill + Math.max(10, Math.round(s2.maxChill * it.party))); });
+      if (it.cureAll && B) B.party.forEach(a => { a.par = 0; a.dry = 0; });
+      return `The crew digs into the ${it.name}. Everyone recovers CHILL` + (it.cureAll ? ' and feels fine.' : '.');
+    }
     if (it.revive) {
       if (!(actor && actor.ko)) return null;
       actor.ko = false; cur.chill = Math.max(1, Math.round(st.maxChill * it.revive));
@@ -825,7 +1325,14 @@
       return `${nm} uses EYE DROPS. Clear eyes, clear head.`;
     }
     if (it.healPct) { const b = cur.chill; cur.chill = Math.min(st.maxChill, cur.chill + Math.max(10, Math.round(st.maxChill * it.healPct))); return `${nm} eats the ${it.name}. +${cur.chill - b} CHILL.`; }
-    if (it.hazePct) { const b = cur.haze; cur.haze = Math.min(st.maxHaze, cur.haze + Math.max(5, Math.round(st.maxHaze * it.hazePct))); return `${nm} drinks the ${it.name}. +${cur.haze - b} HAZE.`; }
+    if (it.hazePct) {
+      const b = cur.haze; cur.haze = Math.min(st.maxHaze, cur.haze + Math.max(5, Math.round(st.maxHaze * it.hazePct)));
+      const verb = it.cat === 'E-JUICE' ? 'vapes' : it.cat === 'CRAFTED' ? 'smokes' : 'drinks';
+      let out = `${nm} ${verb} the ${it.name}. +${cur.haze - b} HAZE.`;
+      if (it.cureDry && actor && actor.dry) { actor.dry = 0; out += ' Cottonmouth gone.'; }
+      if (it.hotAdd && B) { B.hot = Math.min(100, B.hot + it.hotAdd); out += ` HOTBOX +${it.hotAdd}!`; }
+      return out;
+    }
     return null;
   }
   async function stashField() {
@@ -835,10 +1342,14 @@
       const j = await menu(list.map(l => l.label), { costs: list.map(l => l.cost) });
       if (j < 0) return;
       const id = list[j].id;
-      if (ITEMS[id].revive || ITEMS[id].cure) { await say('Save that for a fight.'); continue; }
+      const IT = ITEMS[id];
+      if (IT.revive || IT.cure || IT.bomb) { await say('Save that for a fight.'); continue; }
+      if (IT.craft) { await say(`Use ${IT.name} with CRAFT on the burner phone, or at the table in DA SHOP.`); continue; }
+      if (IT.ult) { await say(`The ${IT.name} powers an ULTIMATE. Fill the HOTBOX in a fight and look under SMOKE.`); continue; }
+      if (IT.party) { G.inv[id]--; sfx('heal'); itemPop(id); await say(applyItem(id, 'puf', null)); continue; }
       const who = G.party.length > 1 ? await menu(G.party.map(m => CREW[m].name), { costs: G.party.map(m => G.members[m].chill + '/' + stats(m).maxChill) }) : 0;
       if (who < 0) continue;
-      G.inv[id]--; sfx('heal');
+      G.inv[id]--; sfx('heal'); itemPop(id);
       await say(applyItem(id, G.party[who], null));
     }
   }
@@ -851,7 +1362,7 @@
     sfx('ok');
     while (true) {
       ui.panel = { x: 4, y: 6, w: 76, h: 46, lines: ['BURNER', '$' + G.cash, 'LV ' + G.lv], head: true };
-      const items = ['CREW', 'STASH', 'TEXTS'];
+      const items = ['CREW', 'STASH', 'CRAFT', 'TEXTS'];
       if (G.party.length > 3) items.push('ORDER');
       items.push('CLOSE');
       const i = await menu(items, { x: 84, y: 6, w: 72 });
@@ -865,6 +1376,7 @@
         if (id === 'puf') ui.panel.lines.splice(2, 0, 'XP ' + G.xp + '/' + xpNeed());
         await waitAB(); ui.panel = null;
       } else if (pickd === 'STASH') await stashField();
+      else if (pickd === 'CRAFT') await craftMenu();
       else if (pickd === 'TEXTS') await say(objective(), 'TEXTS');
       else if (pickd === 'ORDER') {
         const rest = G.party.filter(id => id !== 'puf');
@@ -942,7 +1454,11 @@
         else { if (o.f.hp <= 0 || !living().length) continue; await foeTurn(o.f); }
         if (!livingFoes().length) return await win();
         if (!living().length) return await lose();
-        if (B.hot >= 100 && !B.hotAnn && B.party[0].id === 'puf' && !B.party[0].ko) { B.hotAnn = true; await say('The HOTBOX is full! PUFINTON can use DRAGON EXHALE under SMOKE.'); }
+        if (B.hot >= 100 && !B.hotAnn && living().length) {
+          B.hotAnn = true;
+          const u = ULTS.filter(k => G.inv[SKILLS[k].ult] > 0).map(k => SKILLS[k].full);
+          await say('The HOTBOX is full! ULTIMATE moves are ready under SMOKE' + (u.length ? ': DRAGON EXHALE, ' + u.join(', ') + '.' : '. PUFINTON has DRAGON EXHALE. Craft more ultimates at DA SHOP.'));
+        }
       }
       await roundEnd();
       if (!livingFoes().length) return await win();
@@ -1010,7 +1526,7 @@
       if (i === 1) {
         if (m.dry) { await say(`${m.msg}'s mouth is too dry to smoke. (COTTONMOUTH)`); continue; }
         const list = skillsOf(m.id, true);
-        const j = await menu(list.map(s => s.name), { costs: list.map(s => s.hot ? 'MAX' : String(s.cost)) });
+        const j = await menu(list.map(s => s.name), { costs: list.map(s => s.ult ? 'x' + G.inv[s.ult] : s.hot ? 'MAX' : String(s.cost)) });
         if (j < 0) continue;
         const s = list[j];
         if (!s.hot && G.members[m.id].haze < s.cost) { await say('Not enough HAZE. An ENERGY DRINK helps.'); continue; }
@@ -1020,12 +1536,12 @@
         return { t: 'skill', s };
       }
       if (i === 2) {
-        const list = invList();
-        if (!list.length) { await say('Your stash is empty.'); continue; }
+        const list = invList(true);
+        if (!list.length) { await say('Nothing in the stash you can use in a fight.'); continue; }
         const j = await menu(list.map(l => l.label), { costs: list.map(l => l.cost) });
         if (j < 0) continue;
         const id = list[j].id;
-        const a = await chooseAlly(!!ITEMS[id].revive);
+        const a = ITEMS[id].party || ITEMS[id].bomb ? 0 : await chooseAlly(!!ITEMS[id].revive);
         if (a < 0) continue;
         return { t: 'item', id, ally: a };
       }
@@ -1094,14 +1610,26 @@
       await say(head + ' ' + out.filter(Boolean).join(' '));
       return;
     }
+    if (act.t === 'item' && ITEMS[act.id].bomb) {
+      if (!(G.inv[act.id] > 0)) { await say('The stash is out of those.'); return; }
+      G.inv[act.id]--; sfx('boom'); itemPop(act.id); B.shake = 14;
+      for (let k = 0; k < 22; k++) puff(rnd(10, 150), rnd(30, 90), rnd(-0.4, 0.4), rnd(-0.3, 0.1), rnd(5, 10), 3, 60);
+      await wait(25);
+      const hit = livingFoes().filter(f => !f.boss || Math.random() < 0.5);
+      hit.forEach(f => { f.stun = Math.max(f.stun, 1); });
+      await say(`${m.msg} throws a SMOKE BOMB! ` + (hit.length ? hit.map(f => f.name).join(', ') + (hit.length > 1 ? ' are' : ' is') + ' dazed!' : 'It did not faze them.'));
+      return;
+    }
     if (act.t === 'item') {
       const tgt = B.party[act.ally];
+      if (!(G.inv[act.id] > 0)) { await say('The stash is out of those.'); return; }
       const res = applyItem(act.id, tgt.id, tgt);
       if (!res) { await say(`It would not help ${tgt.msg} right now.`); return; }
-      G.inv[act.id]--; sfx('heal'); await say(res);
+      G.inv[act.id]--; sfx('heal'); itemPop(act.id); await say(res);
       return;
     }
     const s = act.s;
+    if (s.anim) return doUlt(m, act);
     if (s.hot) { if (B.hot < 100) { await say('The HOTBOX is not full.'); return; } B.hot = 0; B.hotAnn = false; }
     else { if (cur.haze < s.cost) { await say(`${m.msg} is out of HAZE.`); return; } cur.haze -= s.cost; }
     const head = `${m.msg} ${s.text}`;
@@ -1142,6 +1670,121 @@
       if (!t.ko) { await say(`${t.msg} is already up.`); return; }
       t.ko = false; G.members[t.id].chill = Math.round(stats(t.id).maxChill * s.pct); sfx('heal');
       await say(`${head} ${t.msg} is back up!`);
+    }
+  }
+  // ================= ULTIMATES =================
+  const CINE_LEN = { cross: 170, bong: 190, blunt: 130, hurricane: 170, dragon: 120 };
+  async function cinematic(kind) {
+    B.cine = { kind, t: 0 }; sfx('ult');
+    const len = CINE_LEN[kind];
+    const hitAt = { cross: 112, bong: 140, blunt: 80, hurricane: 70, dragon: 60 }[kind];
+    await wait(hitAt); sfx('boom'); B.shake = 22;
+    await wait(len - hitAt);
+    B.cine = null;
+  }
+  async function doUlt(m, act) {
+    const s = act.s;
+    if (B.hot < 100) { await say('The HOTBOX is not full.'); return; }
+    if (s.ult && !(G.inv[s.ult] > 0)) { await say(`Out of ${ITEMS[s.ult].name}S.`); return; }
+    B.hot = 0; B.hotAnn = false;
+    if (s.ult) G.inv[s.ult]--;
+    const show = cinematic(s.anim);
+    await say(`${m.msg} ${s.text}`);
+    await show;
+    const fs = livingFoes(); let out = [];
+    if (s.id === 'blunt') {
+      let f = B.foes[act.target]; if (!f || f.hp <= 0) f = fs[0];
+      out.push(dmgFoe(m, f, s.power, null));
+    } else if (s.hits) {
+      for (let k = 0; k < s.hits; k++) { const l = livingFoes(); if (!l.length) break; out.push(dmgFoe(m, pick(l), s.power, null)); }
+      B.screen = Math.max(B.screen, 3); out.push('The crew hides in the leftover haze for 3 turns.');
+    } else {
+      out = fs.map(f => { let t = dmgFoe(m, f, s.power, s.strain); if (s.stun && f.hp > 0 && (!f.boss || Math.random() < 0.5)) { f.stun = 1; t += ` ${f.name} is seeing stars!`; } return t; });
+    }
+    if (s.heal) {
+      B.party.forEach(a => { const st = stats(a.id), c = G.members[a.id]; if (a.ko) a.ko = false; c.chill = st.maxChill; a.par = 0; a.dry = 0; });
+      sfx('heal'); out.push('A heavenly glow washes over the crew. Everyone is back to full CHILL!');
+    }
+    await say(out.filter(Boolean).join(' '));
+  }
+  // giant pixel title banner across the top
+  function cineTitle(t, name) {
+    const y = t < 12 ? -20 + t * 2 : 4;
+    R(0, y, 160, 18, 0); R(0, y + 1, 160, 1, 2); R(0, y + 16, 160, 1, 2);
+    txt(name, 80 - name.length * 4, y + 5, (tick >> 2) % 2 ? 3 : 2);
+  }
+  function rays(cx, cy, n, len, rot, c, th = 2) { for (let k = 0; k < n; k++) { const a = rot + k * Math.PI * 2 / n; stickPx(cx, cy, cx + Math.cos(a) * len, cy + Math.sin(a) * len, th, c); } }
+  function ring(cx, cy, r, c) { for (let k = 0; k < 40; k++) { const a = k * Math.PI / 20; R(cx + Math.cos(a) * r - 1, cy + Math.sin(a) * r * 0.6 - 1, 3, 3, c); } }
+  function drawCine() {
+    const c = B.cine, t = c.t;
+    const fx = B.foes.map((f, i) => f.hp > 0 ? foeLayout(i) : null).filter(Boolean);
+    if (c.kind === 'cross') {
+      R(0, 0, 160, 96, 0);
+      for (let k = 0; k < 30; k++) R((hash(k, 3) % 160), (hash(k, 9) % 96), 1, 1, (k + (tick >> 3)) % 3 ? 1 : 3);
+      const cy = t < 60 ? -40 + t * 1.6 : 56, cx = 80;
+      const spin = t < 60 ? (60 - t) * 0.06 : 0;
+      const arm = (a, len) => { const x1 = cx + Math.cos(a + spin) * len, y1 = cy + Math.sin(a + spin) * len; stickPx(cx, cy, x1, y1, 7, 0); stickPx(cx, cy, x1, y1, 4, 3); return [x1, y1]; };
+      const tips = [arm(Math.PI, 46), arm(0, 46), arm(-Math.PI / 2, 34)]; arm(Math.PI / 2, 30);
+      discPx(cx, cy, 5, 0); discPx(cx, cy, 3, 2);
+      if (t > 62) tips.forEach(([x, y], i) => { if (t > 62 + i * 10) { discPx(x, y, 4 + ((tick >> 2) % 2), (tick >> 2) % 2 ? 2 : 3); if (tick % 2) puff(x, y, rnd(-0.3, 0.3), rnd(-0.8, -0.3), rnd(2, 4), 3, 30); } });
+      if (t > 100) { const r = (t - 100) * 3; ring(cx, cy, r, 3); ring(cx, cy, r * 0.7, 2); rays(cx, cy, 8, Math.min(120, r * 1.4), t * 0.05, 2, 3); }
+      if (t > 108 && t < 116) R(0, 0, 160, 96, 3);
+      cineTitle(t, 'MIGHTY CROSS JOINT');
+    }
+    if (c.kind === 'bong') {
+      R(0, 0, 160, 96, 0);
+      const rise = t < 40 ? 96 - t * 1.8 : 24;
+      const X = 62, Y = rise;
+      R(X + 8, Y, 20, 48, 3); R(X + 10, Y, 16, 48, 1); R(X + 6, Y - 3, 24, 3, 3);
+      R(X, Y + 44, 36, 26, 3); R(X + 2, Y + 46, 32, 22, 1);
+      const water = Y + 56; R(X + 2, water, 32, Y + 68 - water, 2);
+      stickPx(X + 30, Y + 52, X + 44, Y + 38, 3, 3); R(X + 40, Y + 33, 10, 6, 3); R(X + 41, Y + 34, 8, 3, 2);
+      if (t > 40 && t < 130) {
+        if (tick % 3 === 0) sfx('bubble');
+        for (let k = 0; k < 6; k++) { const by = water + 8 - ((t * 2 + k * 11) % 14); R(X + 6 + k * 5, by, 3, 3, 3); }
+        const fill = Math.min(44, (t - 40) * 0.6); R(X + 10, Y + 44 - fill, 16, fill, 3);
+        if ((tick >> 2) % 2) discPx(X + 45, Y + 33, 3, 3);
+      }
+      if (t > 120) {
+        rays(80, 30, 12, 140, t * 0.03, 1, 3); rays(80, 30, 12, 140, t * 0.03 + 0.26, 2, 1);
+        const hy = 10 + Math.sin(t / 8) * 2; R(64, hy, 32, 3, 3); R(62, hy + 1, 2, 1, 3); R(96, hy + 1, 2, 1, 3);
+      }
+      if (t > 136) { for (let k = 0; k < 3; k++) puff(rnd(0, 160), rnd(20, 96), rnd(-1, 1), rnd(-0.6, 0), rnd(8, 14), 3, 50); }
+      if (t > 138 && t < 146) R(0, 0, 160, 96, 3);
+      cineTitle(t, 'GODLY BONG RIP');
+    }
+    if (c.kind === 'blunt') {
+      if (t < 76) R(0, 0, 160, 96, 0);
+      const a = t < 40 ? -2.4 : t < 80 ? -2.4 + (t - 40) * 0.075 : 0.6;
+      const px = 30, py = 90, len = 110;
+      const x1 = px + Math.cos(a) * len, y1 = py + Math.sin(a) * len;
+      if (t >= 60 && t < 82) for (let k = 1; k < 4; k++) { const b = a - k * 0.12; stickPx(px, py, px + Math.cos(b) * len, py + Math.sin(b) * len, 2, 1); }
+      stickPx(px, py, x1, y1, 12, 0); stickPx(px, py, x1, y1, 8, 1);
+      for (let k = 2; k < 10; k++) { const q = k / 10; R(px + (x1 - px) * q - 1, py + (y1 - py) * q - 1, 2, 2, 0); }
+      discPx(x1, y1, 6, (tick >> 2) % 2 ? 2 : 3);
+      if (tick % 2) puff(x1, y1, rnd(-0.5, 0.5), rnd(-1, -0.3), rnd(2, 5), 3, 24);
+      if (t > 80) { const L = fx[0] || { cx: 80, y: 40, size: 32 }; const r = Math.min(30, (t - 80) * 2); rays(L.cx, L.y + L.size / 2, 10, r + 10, 0, 3, 3); discPx(L.cx, L.y + L.size / 2, Math.max(1, 14 - (t - 80) / 3), 3); }
+      if (t > 80 && t < 86) R(0, 0, 160, 96, 3);
+      cineTitle(t, 'BLUNT FORCE');
+    }
+    if (c.kind === 'hurricane') {
+      const cx = 20 + Math.min(120, t * 0.9), base = 92;
+      for (let k = 0; k < 14; k++) {
+        const y = base - k * 6, w = 6 + k * 3.2, a = tick * 0.25 + k * 0.7;
+        const ox = Math.cos(a) * w * 0.4;
+        ellipse(Math.round(cx + ox), y, Math.round(w), 2, k % 2 ? 3 : 2);
+        if (tick % 4 === 0) puff(cx + ox + rnd(-w, w), y, rnd(-1.5, 1.5), rnd(-0.5, 0.2), rnd(2, 4), 3, 20);
+      }
+      if (t > 70) fx.forEach(L => { if ((tick >> 2) % 2) R(L.x, L.y, L.size, L.size, 3); });
+      cineTitle(t, 'HAZE HURRICANE');
+    }
+    if (c.kind === 'dragon') {
+      R(0, 0, 160, 96, 0);
+      const hx = -30 + t * 2.2, hy = 50 + Math.sin(t / 6) * 6;
+      for (let k = 12; k >= 0; k--) { const x = hx - k * 9, y = 50 + Math.sin((t - k * 4) / 6) * 8; discPx(x, y, 9 - k * 0.4, k % 2 ? 2 : 3); }
+      R(hx, hy - 10, 18, 14, 3); R(hx + 18, hy - 6, 8, 6, 3); R(hx + 18, hy + 2, 8, 4, 3); R(hx + 8, hy - 8, 3, 3, 0); R(hx + 2, hy - 15, 3, 6, 2); R(hx + 9, hy - 16, 3, 7, 2);
+      if (t > 50) for (let k = 0; k < 4; k++) puff(hx + 26, hy, rnd(2, 4), rnd(-0.6, 0.6), rnd(4, 8), (k % 2) + 2, 26);
+      cineTitle(t, 'DRAGON EXHALE');
     }
   }
   function randMember() { const l = living(); return l.length ? pick(l) : null; }
@@ -1279,6 +1922,10 @@
         if (b === 'start') run(phone);
       }
     }
+    if (state === 'mini' && MG) stepMini();
+    if (ui.reveal) ui.reveal.t++;
+    if (ui.pop && ++ui.pop.t > 70) ui.pop = null;
+    if (B && B.cine) B.cine.t++;
     for (let i = timers.length - 1; i >= 0; i--) if (--timers[i].f <= 0) { const t = timers.splice(i, 1)[0]; t.res(); }
     if (ui.text && ui.text.n < ui.text.total) ui.text.n += ui.text.card ? 1 : 2;
     for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.x += p.vx; p.y += p.vy; if (--p.life <= 0) puffs.splice(i, 1); }
@@ -1368,6 +2015,72 @@
     }
   }
   function bar(x, y, w, frac, c) { R(x, y, w, 5, 0); R(x + 1, y + 1, Math.max(0, Math.round((w - 2) * clamp(frac, 0, 1))), 3, c); }
+
+  // ================= item icons (16-unit grid, any scale) =================
+  // a thick line made of squares: joints, stems, swinging blunts
+  function stickPx(x0, y0, x1, y1, th, c) {
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+    for (let i = 0; i <= n; i++) { const t = i / n; R(x0 + (x1 - x0) * t - th / 2, y0 + (y1 - y0) * t - th / 2, th, th, c); }
+  }
+  function discPx(cx, cy, r, c) { for (let dy = -r; dy <= r; dy++) { const w = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy))); R(cx - w, cy + dy, 2 * w + 1, 1, c); } }
+  function drawIcon(icon, X, Y, s) {
+    const P = (x, y, w, h, c) => R(X + x * s, Y + y * s, Math.max(1, w * s), Math.max(1, h * s), c);
+    const L = (x0, y0, x1, y1, th, c) => stickPx(X + x0 * s, Y + y0 * s, X + x1 * s, Y + y1 * s, Math.max(1, th * s), c);
+    const D = (cx, cy, r, c) => discPx(X + cx * s, Y + cy * s, r * s, c);
+    const blink = (tick >> 3) % 2;
+    switch (icon) {
+      case 'gummy':
+        P(4, 1, 3, 3, 0); P(9, 1, 3, 3, 0); P(4, 3, 8, 5, 0); P(3, 7, 10, 7, 0); P(3, 13, 4, 2, 0); P(9, 13, 4, 2, 0);
+        P(5, 2, 1, 1, 2); P(10, 2, 1, 1, 2); P(5, 4, 6, 3, 2); P(4, 8, 8, 5, 2); P(4, 13, 2, 1, 2); P(10, 13, 2, 1, 2);
+        P(6, 5, 1, 1, 0); P(9, 5, 1, 1, 0); P(7, 9, 2, 3, 3); break;
+      case 'brownie':
+        P(2, 5, 12, 9, 0); P(3, 6, 10, 7, 1); P(3, 6, 10, 2, 0); P(4, 6, 2, 1, 3); P(9, 7, 2, 1, 3); P(5, 10, 1, 1, 0); P(9, 11, 1, 1, 0); P(12, 5, 2, 2, 3); break;
+      case 'cookie':
+        D(8, 8, 7, 0); D(8, 8, 6, 3); [[5, 5], [10, 6], [7, 9], [11, 10], [5, 11]].forEach(([a, b]) => P(a, b, 2, 2, 0)); P(8, 4, 1, 1, 2); P(4, 8, 1, 1, 2); P(12, 8, 1, 1, 1); break;
+      case 'papers':
+        P(5, 1, 6, 3, 0); P(6, 1, 4, 2, 3); P(3, 3, 10, 11, 0); P(4, 4, 8, 9, 2); P(4, 4, 8, 3, 3); P(6, 9, 4, 2, 0); break;
+      case 'cone':
+        for (let i = 0; i < 11; i++) P(3 + i * 0.4, 2 + i, 10 - i * 0.8, 1, 0);
+        for (let i = 1; i < 10; i++) P(4 + i * 0.4, 2 + i, 8 - i * 0.8, 1, 3);
+        P(3, 1, 10, 2, 0); P(4, 1, 8, 1, 2); P(7, 13, 2, 2, 1); break;
+      case 'wrap':
+        L(3, 12, 13, 4, 4, 0); L(3, 12, 13, 4, 2.4, 2); for (let i = 1; i < 5; i++) P(3 + i * 2, 11 - i * 1.6, 1, 1, 0); P(12, 3, 2, 2, 1); break;
+      case 'spoon': case 'bowl':
+        L(7, 9, 14, 6, 3, 0); L(7, 9, 14, 6, 1.4, 2); D(5, 9, 4, 0); D(5, 9, 3, 2);
+        if (icon === 'bowl') { D(5, 8, 2, 3); P(4, 7, 1, 1, 2); P(6, 8, 1, 1, 0); if (blink) P(4, 3, 2, 2, 3); } else D(5, 9, 1, 0);
+        P(10, 7, 1, 1, 3); break;
+      case 'bong': case 'bongp':
+        P(5, 0, 6, 1, 0); P(6, 1, 4, 11, 0); P(7, 1, 2, 10, 3); P(3, 10, 10, 5, 0); P(4, 11, 8, 3, 3); P(4, 12, 8, 2, 2);
+        L(10, 11, 13, 8, 1.6, 0); P(12, 6, 3, 2, 0); P(12, 6, 3, 1, icon === 'bongp' ? 2 : 1);
+        if (icon === 'bongp' && blink) { P(13, 3, 2, 2, 3); P(12, 1, 1, 1, 3); }
+        P(7, 12 - ((tick >> 3) % 3), 1, 1, 3); break;
+      case 'screen':
+        D(8, 8, 6, 0); D(8, 8, 5, 3); for (let i = 4; i <= 12; i += 2) { P(i, 3, 1, 10, 1); P(3, i, 10, 1, 1); } break;
+      case 'juice': case 'juice2': case 'chaser': {
+        const big = icon === 'chaser';
+        P(7, 0, 2, 1, 0); P(6, 1, 4, 3, 0); P(7, 2, 2, 1, 1);
+        P(big ? 3 : 5, 4, big ? 10 : 6, 11, 0); P(big ? 4 : 6, 5, big ? 8 : 4, 9, icon === 'juice2' ? 3 : 2);
+        P(big ? 5 : 6, 8, big ? 6 : 4, 3, icon === 'juice2' ? 1 : 3);
+        if (big) { D(4, 3, 2, 3); D(12, 2, 2, 3); D(8, 1, 2, 3); }
+      } break;
+      case 'grinder':
+        P(2, 4, 12, 10, 0); P(3, 5, 10, 8, 3); P(3, 8, 10, 1, 0); for (let i = 3; i < 13; i += 2) P(i, 3, 1, 1, 0); P(4, 6, 2, 1, 2); P(5, 10, 6, 1, 2); if (blink) P(12, 1, 1, 3, 3); break;
+      case 'lighter':
+        P(5, 6, 6, 9, 0); P(6, 7, 4, 7, 2); P(5, 3, 6, 3, 0); P(6, 4, 4, 1, 1); P(9, 2, 2, 2, 0);
+        P(7, blink ? 0 : 1, 2, 3, 3); P(7, 2, 1, 1, 1); break;
+      case 'bomb':
+        D(7, 10, 5, 0); D(7, 10, 4, 1); P(4, 7, 2, 2, 3); L(9, 5, 13, 1, 1.4, 0); if (blink) { P(12, 0, 3, 1, 3); P(13, -1, 1, 3, 3); } break;
+      case 'box':
+        P(4, 2, 3, 4, 3); P(9, 1, 3, 5, 1); P(4, 2, 3, 1, 0); P(2, 6, 12, 8, 0); P(3, 7, 10, 6, 2); P(1, 4, 14, 3, 0); P(2, 5, 12, 1, 3); P(6, 9, 4, 2, 3); break;
+      case 'joint':
+        L(2, 13, 13, 3, 2.6, 0); L(2, 13, 13, 3, 1.2, 3); P(2, 12, 2, 2, 1); P(12, 2, 2, 2, blink ? 2 : 3); if (blink) P(14, 0, 1, 1, 3); break;
+      case 'blunt':
+        L(2, 13, 13, 3, 3.8, 0); L(2, 13, 13, 3, 2.2, 1); for (let i = 1; i < 5; i++) P(3 + i * 2, 11 - i * 1.8, 1, 1, 0); P(12, 2, 2, 2, blink ? 2 : 3); break;
+      case 'cross':
+        L(1, 8, 15, 8, 2.6, 0); L(8, 2, 8, 15, 2.6, 0); L(1, 8, 15, 8, 1.2, 3); L(8, 2, 8, 15, 1.2, 3);
+        P(0, 7, 2, 2, blink ? 2 : 3); P(14, 7, 2, 2, blink ? 3 : 2); P(7, 1, 2, 2, blink ? 2 : 3); P(7, 14, 2, 2, 1); break;
+    }
+  }
   function drawBattle() {
     const sh = B.shake ? (B.shake % 4 < 2 ? 2 : -2) : 0;
     ctx.save(); ctx.translate(sh, 0);
@@ -1400,6 +2113,7 @@
       bar(x + 5, 14, 42, c.chill / st.maxChill, 2);
       bar(x + 5, 20, 42, c.haze / st.maxHaze, 1);
     });
+    if (B.cine) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 160, 96); ctx.clip(); ctx.translate(sh, 0); drawCine(); puffs.forEach(drawPuff); ctx.restore(); }
     txt('HOT', 2, 30, B.hot >= 100 && (tick >> 3) % 2 ? 1 : 0);
     R(28, 31, 130, 6, 0); R(29, 32, Math.round(128 * B.hot / 100), 4, B.hot >= 100 ? 1 : 2);
   }
@@ -1416,7 +2130,7 @@
     palm(16, 70, 0); palm(140, 60, 0);
     R(0, 128, 160, 16, 0);
     txt('12/11', 21, 10, 1, 24); txt('12/11', 19, 8, 3, 24);
-    txt('THE LONG WAY WEST', 12, 36, 2);
+    txt('JOURNEY TO THE WEST', 4, 36, 2);
     if (!ui.menu && (tick >> 5) % 2) txt('PRESS A', 52, 132, 3);
     if (ui.menu) txt('A STONER RPG', 32, 132, 2);
   }
@@ -1438,6 +2152,18 @@
         R(84, 100, 1, 40, 0);
         m.items.forEach((it, i) => { txt(it, 100, 101 + i * 10, 0); if (i === m.idx) cursor(90, 101 + i * 10); });
       } else {
+        if (m.info) {
+          const id = m.info[m.idx], it = ITEMS[id];
+          box(0, 0, 160, 94);
+          txt(m.title || '', 8, 7, 1); const cs = '$' + G.cash; txt(cs, 152 - cs.length * 8, 7, 0);
+          R(6, 17, 148, 1, 1);
+          const bob = Math.round(Math.sin(tick / 10) * 2);
+          R(8, 24, 36, 36, 1); R(9, 25, 34, 34, 0);
+          drawIcon(it.icon, 10, 26 + bob, 2);
+          const have = it.key ? (hasKey(id) ? 'OWN' : '') : (G.inv[id] ? 'x' + G.inv[id] : '');
+          if (have) txt(have, 26 - have.length * 4, 66, 1);
+          wrap(it.desc || '', 13).slice(0, 6).forEach((l, i) => txt(l, 50, 24 + i * 11, 0));
+        }
         const top_ = m.x !== undefined;
         const rows = top_ ? m.items.length : 3;
         const x = top_ ? m.x : 0, y = top_ ? m.y : 96, w = m.w || 160;
@@ -1459,6 +2185,20 @@
       box(0, 96, 160, 48);
       txt(f.name, 8, 104, 0); txt(f.strain + '  LV ' + f.lv, 8, 116, 1); txt('A: GO  B: BACK', 8, 128, 0);
     }
+    if (ui.reveal) {
+      const r = ui.reveal, k = Math.min(1, r.t / 14);
+      R(0, 0, 160, 96, 0);
+      rays(80, 50, 12, 110, r.t * 0.02, 1, 3);
+      discPx(80, 50, Math.round(28 * k), 2); discPx(80, 50, Math.round(25 * k), 0);
+      const sc = 1 + 2 * k, bob = Math.round(Math.sin(r.t / 7) * 3);
+      drawIcon(r.icon, 80 - 8 * sc, 50 - 8 * sc + bob, sc);
+      for (let i = 0; i < 6; i++) { const a = r.t * 0.05 + i * Math.PI / 3, sx = 80 + Math.cos(a) * 38, sy = 50 + Math.sin(a) * 30; if ((r.t >> 2) % 3 !== i % 3) { R(sx, sy - 2, 1, 5, 3); R(sx - 2, sy, 5, 1, 3); } }
+      if (r.t > 10) txt('NEW ITEM!', 44, 4, (r.t >> 3) % 2 ? 3 : 2);
+    }
+    if (ui.pop) {
+      const p = ui.pop, y = 70 - Math.min(30, p.t * 0.8);
+      if (p.t < 60 || (p.t >> 1) % 2) { R(64, y - 2, 32, 32, 0); R(65, y - 1, 30, 30, 3); drawIcon(p.icon, 64, y - 2, 2); }
+    }
     const t = ui.text;
     if (t) {
       let left = Math.floor(t.n);
@@ -1477,11 +2217,13 @@
       }
     }
     if (ui.flash) R(0, 0, 160, 144, 0);
+    if (ui.fade > 0) { const hh = Math.ceil(ui.fade * 6); for (let y = 0; y < 144; y += 6) R(0, y, 160, hh, 0); }
   }
   function render() {
     if (state === 'title') drawTitle();
     else if (state === 'world') drawWorld();
     else if (state === 'battle' && B) drawBattle();
+    else if (state === 'mini') drawMini();
     else if (state === 'boot') { R(0, 0, 160, 144, 0); txt('LOADING', 52, 68, 3); }
     else R(0, 0, 160, 144, 0);
     if (state !== 'battle') puffs.forEach(drawPuff);
@@ -1527,8 +2269,9 @@
     return;
   }
   requestAnimationFrame(frame);
+  if (location.hash === '#dev') window.__dev = { get G() { return G; }, set G(v) { G = v; }, pl, get state() { return state; }, get map() { return map; }, get inShop() { return inShop; }, get B() { return B; }, get busy() { return busy; }, get waiter() { return !!waiter; }, get MG() { return MG; }, run, enterShop, battle, enterChapter, loadChapter, freshGame, CHAPTERS, buildMap, BLOCK, shopSpot, ITEMS, SKILLS, ui, walkable, npcs, save };
   if (window.claude && window.claude.hot && typeof window.claude.hot.snapshot === 'function') {
-    try { window.claude.hot.snapshot(() => (G && (state === 'world' || state === 'battle')) ? { G, pos: { x: pl.tx, y: pl.ty, dir: pl.dir } } : {}); } catch (e) {}
+    try { window.claude.hot.snapshot(() => (G && (state === 'world' || state === 'battle')) ? { G, pos: inShop ? { x: inShop.x, y: inShop.y, dir: inShop.dir } : { x: pl.tx, y: pl.ty, dir: pl.dir } } : {}); } catch (e) {}
   }
   if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
   else start((window.claude && window.claude.hot && window.claude.hot.data) || {});

@@ -1,4 +1,4 @@
-# 12/11
+# 12/11: Journey to the West
 
 **On 12/11, THC and THCa become federally illegal everywhere except Colorado.** McDaniels, known to every stoner as **Pufinton**, is 31, broke and done hiding. He sets out across seven states of crackdowns to reach the last THC sanctuary, the Colorado border everyone calls **the Line**.
 
@@ -36,6 +36,28 @@ Saves happen at every smoke spot session and at the start of each chapter. Save 
 | 7 | Colorado | Rosa's ranger cabin | — | Commander Vera Kask |
 
 One choice in Oklahoma changes the ending, and there is one rare strain hidden in every state.
+
+## Da Shop
+
+Every state has a **DA SHOP** storefront near where you arrive. Face the door and press A.
+
+- **Da Plug** at the counter sells and buys. The shelves sell by category: **Edibles** (heal CHILL), **Wraps** (papers, cones, hemp wraps), **Pipes** (spoon pipe, glass bong, screens), **E-juice** (HAZE) and **Specials** (Gold Grinder, Lucky Lighter, Smoke Bomb, Munchie Box).
+- **Lefty** runs the rolling table. Use it, or **CRAFT** on the burner phone, to play the mini-games:
+  - **ROLL IT UP**: grind (mash A), spread (A in the zones), roll (arrow combo). Makes joints, blunts and cross joints.
+  - **PACK IT**: catch nugs and dodge seeds, tamp in the sweet spot, then hold A and let go in the green. Makes packed bowls and packed bongs.
+  - 85+ points earns a bonus item. Under 25 it falls apart.
+
+## Ultimate moves
+
+When the **Hotbox** is full, ultimates show up under SMOKE. Each burns one crafted item and plays its own cinematic.
+
+| Ultimate | Fuel | Effect |
+| --- | --- | --- |
+| Mighty Cross Joint | Cross joint | Hits every enemy, dazes them |
+| Godly Bong Rip | Packed bong | Hits every enemy, fully heals and revives the crew |
+| Blunt Force | Blunt | Hardest single hit in the game |
+| Haze Hurricane | Cloud Chaser e-juice | Six hits plus a 3-turn smoke screen |
+| Dragon Exhale | none (Pufinton) | Hits every enemy |
 
 ## How battles work
 

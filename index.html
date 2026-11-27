@@ -1,9 +1,15 @@
-<title>12/11</title>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>12/11: Journey to the West</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Chakra+Petch:wght@400;600&display=swap" rel="stylesheet">
+<link rel="icon" href="icon.png">
 <style>
+  @font-face { font-family: "Press Start 2P"; src: url("fonts/PressStart2P.woff2") format("woff2"); font-display: swap; }
+  @font-face { font-family: "Chakra Petch"; font-weight: 400; src: url("fonts/ChakraPetch-400.woff2") format("woff2"); font-display: swap; }
+  @font-face { font-family: "Chakra Petch"; font-weight: 600; src: url("fonts/ChakraPetch-600.woff2") format("woff2"); font-display: swap; }
   /* Layout: a neon-night handheld on the left, field notes on the right; stacks on phones */
   :root {
     --night: #120a24;
@@ -84,6 +90,8 @@
     .ab button { width: 50px; height: 50px; }
   }
 </style>
+</head>
+<body>
 
 <div class="page">
   <header>
@@ -98,7 +106,7 @@
         <div class="bezel-label"><span class="led">POWER</span><span>4-SHADE · 160×144</span></div>
         <canvas id="screen" tabindex="0" aria-label="12/11 game screen"></canvas>
       </div>
-      <p class="brand">THE LONG WAY WEST <span>12/11</span></p>
+      <p class="brand">JOURNEY TO THE WEST <span>12/11</span></p>
       <div class="controls">
         <div class="dpad" aria-label="Direction pad">
           <button class="up" data-btn="up" aria-label="Up">▲</button>
@@ -143,6 +151,31 @@
       </div>
 
       <div>
+        <h2>Da Shop</h2>
+        <p>Every state has a <strong>DA SHOP</strong> storefront near where you arrive. Face the door and press A to walk in.</p>
+        <ul>
+          <li><strong>Edibles</strong> heal CHILL. <strong>E-juice</strong> refills HAZE.</li>
+          <li><strong>Wraps</strong> and <strong>pipe screens</strong> feed the mini-games. Pipes and specials are yours forever.</li>
+          <li>Talk to <strong>Lefty</strong> or use the rolling table, or pick <strong>CRAFT</strong> on the burner phone anywhere.</li>
+          <li><strong>ROLL IT UP</strong>: mash A to grind, tap A in the zones, then punch in the arrows.</li>
+          <li><strong>PACK IT</strong>: catch nugs, dodge seeds, tamp in the green, then hold A and let go in the green.</li>
+          <li>Score 85+ and Lefty throws in a bonus one.</li>
+        </ul>
+      </div>
+
+      <div>
+        <h2>Ultimate moves</h2>
+        <p>Fill the <strong>HOTBOX</strong>, then look under SMOKE. Each ultimate burns one crafted item.</p>
+        <ul>
+          <li><strong>MIGHTY CROSS JOINT</strong> (cross joint): hits everyone and dazes them.</li>
+          <li><strong>GODLY BONG RIP</strong> (packed bong): hits everyone and fully heals the crew.</li>
+          <li><strong>BLUNT FORCE</strong> (blunt): the hardest single hit in the game.</li>
+          <li><strong>HAZE HURRICANE</strong> (Cloud Chaser juice): six hits plus a 3-turn smoke screen.</li>
+          <li><strong>DRAGON EXHALE</strong>: Pufinton's own, no item needed.</li>
+        </ul>
+      </div>
+
+      <div>
         <h2>Survival tips</h2>
         <ul>
           <li>Tall grass is where patrols jump you. <strong>Roads are safe.</strong></li>
@@ -160,3 +193,5 @@
 </div>
 
 <script src="js/game.js"></script>
+</body>
+</html>
