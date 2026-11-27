@@ -2,40 +2,24 @@
 
 **On 12/11, THC and THCa become federally illegal everywhere except Colorado.** McDaniels, known to every stoner as **Pufinton**, is 31, broke and done hiding. He sets out across seven states of crackdowns to reach the last THC sanctuary, the Colorado border everyone calls **the Line**.
 
-12/11 is a story-driven road-trip RPG in Game Boy style: a 160×144 screen, four shades per state, chunky 8×8 tiles and four-channel chiptune. You explore a top-down map, fight turn-based JRPG battles with smoke weapons, and recruit fellow stoners from secret smoke spots along the way.
+12/11 is a 16-bit, SNES-style road-trip RPG: full-color pixel art, animated cutscenes, turn-based JRPG battles with smoke weapons, a recruitable crew, and **Da Shop**, an underground market with mini-games and ultimate moves.
 
 Created by Rassir.
 
 ## Play it
 
-Open `index.html` in any modern browser. There is no build step and nothing to install.
+Open `index.html` in any modern browser, or play online at https://ls-city.github.io/12-11/. There is no build step. Keyboard, touch and gamepads all work.
 
-To host it for free, turn on **GitHub Pages** for this repo: Settings → Pages → Deploy from branch → `main` / root.
+The original Game Boy version is in `classic/`.
 
 ## Controls
 
-| Action | Keyboard | Touch |
+| Action | Keyboard | Gamepad |
 | --- | --- | --- |
-| Walk, move the cursor | Arrow keys or WASD | D-pad |
-| Talk, confirm, next line (A) | Z or Enter | A |
+| Walk, move the cursor | Arrow keys or WASD | D-pad / left stick |
+| Talk, confirm, next line (A) | Z, Enter or Space | A |
 | Back out of a menu (B) | X or Backspace | B |
-| Burner phone menu (Start) | Esc or Shift | START |
-
-Saves happen at every smoke spot session and at the start of each chapter. Save data stays in your browser.
-
-## The trip
-
-| Ch. | State | Smoke spot | Who joins | Boss |
-| --- | --- | --- | --- | --- |
-| 1 | Florida | Mango's tiki bar | — | Deputy Crane |
-| 2 | Alabama | The old drive-in | Dot, Driver | Sgt. Hollis |
-| 3 | Mississippi | Bayou Jean's houseboat | Bayou Jean, Cook | Cpt. Marlowe |
-| 4 | Arkansas | Ozark radio cave | Wren, Brains | The Warden Drone |
-| 5 | Oklahoma | Strike Lanes | Strike, Sneak | Agent Voss |
-| 6 | Kansas | Pops' grain silo | Pops, Elder | The Combine |
-| 7 | Colorado | Rosa's ranger cabin | — | Commander Vera Kask |
-
-One choice in Oklahoma changes the ending, and there is one rare strain hidden in every state.
+| Burner phone (Start) | Esc, Shift or Tab | Start |
 
 ## Da Shop
 
@@ -59,20 +43,17 @@ When the **Hotbox** is full, ultimates show up under SMOKE. Each burns one craft
 | Haze Hurricane | Cloud Chaser e-juice | Six hits plus a 3-turn smoke screen |
 | Dragon Exhale | none (Pufinton) | Hits every enemy |
 
-## How battles work
-
-- Up to three crew members fight at once. Pick who fights from the burner phone (Start → ORDER).
-- **Chill** is health and **Haze** powers Smoke skills.
-- Strains are the elements: **Sativa** beats **Indica**, Indica beats **Hybrid**, and Hybrid beats Sativa.
-- The shared **Hotbox** gauge fills as you hit and get hit. When it's full, Pufinton can use Dragon Exhale.
-- Status effects: **Paranoid** (may freeze up), **Cottonmouth** (no Smoke skills) and dazed enemies.
-- Enemies don't die. They get dazed, cough and retreat.
-
 ## Files
 
 ```
-index.html     page, console shell and controls
-js/game.js     the whole game: engine, maps, story, battles, audio
+index.html       page, scaling, fullscreen and touch controls
+js/core.js       screen, drawing helpers, input, audio and music
+js/art.js        16-bit art: characters, portraits, tiles, enemies, backdrops
+js/data.js       items, skills, crew, enemies and the 7-chapter story
+js/scenes.js     animated cutscenes
+js/game.js       world, dialogue, menus, battles, saving, main loop
+js/dashop.js     Da Shop, the mini-games and the ultimate moves
+classic/         the original Game Boy version
 ```
 
 ## Content note

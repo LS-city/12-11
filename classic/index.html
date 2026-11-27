@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>12/11: Journey to the West</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" href="../icon.png">
+<style>
+  @font-face { font-family: "Press Start 2P"; src: url("../fonts/PressStart2P.woff2") format("woff2"); font-display: swap; }
+  @font-face { font-family: "Chakra Petch"; font-weight: 400; src: url("../fonts/ChakraPetch-400.woff2") format("woff2"); font-display: swap; }
+  @font-face { font-family: "Chakra Petch"; font-weight: 600; src: url("../fonts/ChakraPetch-600.woff2") format("woff2"); font-display: swap; }
+  /* Layout: a neon-night handheld on the left, field notes on the right; stacks on phones */
+  :root {
+    --night: #120a24;
+    --shell: #26143f;
+    --shell-edge: #3c2367;
+    --well: #0b0616;
+    --pink: #ff5fae;
+    --teal: #36d6c3;
+    --sand: #f6e7c1;
+    --muted: #b8a7d6;
+    --font-display: "Press Start 2P", "Courier New", monospace;
+    --font-body: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  html, body { background: var(--night); color: var(--sand); }
+  body { font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+  .page {
+    max-width: 1080px; margin: 0 auto;
+    padding-block: 28px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  header { display: grid; gap: 10px; }
+  .eyebrow { font-family: var(--font-display); font-size: 10px; letter-spacing: 1px; color: var(--teal); text-transform: uppercase; margin: 0; line-height: 1.8; }
+  h1 { font-family: var(--font-display); font-size: clamp(44px, 9vw, 76px); line-height: 1; margin: 0; color: var(--sand); text-shadow: 5px 5px 0 var(--pink); letter-spacing: 2px; }
+  .lede { max-width: 60ch; margin: 4px 0 0; color: var(--muted); }
+  .lede strong { color: var(--sand); font-weight: 600; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: 36px; align-items: start; margin-top: 28px; }
+  @media (max-width: 880px) { .layout { grid-template-columns: minmax(0, 1fr); } .console { max-width: 520px; margin-inline: auto; width: 100%; } }
+
+  .console { background: var(--shell); border: 2px solid var(--shell-edge); border-radius: 18px 18px 64px 18px; padding: 18px 18px 26px; box-shadow: inset 0 -8px 0 rgba(0,0,0,.28); }
+  .bezel { background: var(--well); border-radius: 10px 10px 30px 10px; padding: 12px 14px 16px; }
+  .bezel-label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 7px; color: var(--muted); letter-spacing: 1px; margin-bottom: 10px; }
+  .led { display: inline-flex; align-items: center; gap: 6px; }
+  .led::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 8px var(--pink); }
+  canvas#screen { display: block; width: 100%; height: auto; aspect-ratio: 160 / 144; image-rendering: pixelated; image-rendering: crisp-edges; background: #1B1033; border-radius: 2px; }
+  .brand { font-family: var(--font-display); font-size: 9px; color: var(--teal); letter-spacing: 2px; margin: 14px 0 0 4px; }
+  .brand span { color: var(--pink); }
+
+  .controls { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 20px; padding-inline: 4px; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); }
+  .dpad button, .ab button, .start-row button { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+  .dpad button { background: var(--well); border: 0; color: var(--muted); font-family: var(--font-display); font-size: 10px; }
+  .dpad button.on, .ab button.on, .start-row button.on { filter: brightness(1.5); transform: translateY(1px); }
+  .dpad .up { grid-column: 2; grid-row: 1; border-radius: 6px 6px 0 0; }
+  .dpad .left { grid-column: 1; grid-row: 2; border-radius: 6px 0 0 6px; }
+  .dpad .mid { grid-column: 2; grid-row: 2; background: var(--well); }
+  .dpad .right { grid-column: 3; grid-row: 2; border-radius: 0 6px 6px 0; }
+  .dpad .down { grid-column: 2; grid-row: 3; border-radius: 0 0 6px 6px; }
+  .ab { display: flex; gap: 14px; transform: rotate(-22deg); padding-right: 6px; }
+  .ab button { width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--pink); color: var(--well); font-family: var(--font-display); font-size: 12px; box-shadow: inset 0 -4px 0 rgba(0,0,0,.3); }
+  .ab .b { margin-top: 22px; }
+  .start-row { display: flex; justify-content: center; gap: 14px; margin-top: 18px; }
+  .start-row button { font-family: var(--font-display); font-size: 8px; letter-spacing: 1px; color: var(--muted); background: var(--well); border: 0; border-radius: 20px; padding: 8px 14px; }
+  button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+  .notes { display: grid; gap: 26px; min-width: 0; }
+  .notes h2 { font-family: var(--font-display); font-size: 10px; color: var(--teal); letter-spacing: 1px; text-transform: uppercase; margin: 0 0 10px; line-height: 1.6; }
+  .notes p, .notes ul { margin: 0; color: var(--muted); max-width: 62ch; }
+  .notes ul { padding-left: 18px; display: grid; gap: 4px; }
+  .notes li strong, .notes p strong { color: var(--sand); font-weight: 600; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; color: var(--muted); }
+  kbd { font-family: var(--font-display); font-size: 8px; color: var(--sand); background: var(--shell); border: 1px solid var(--shell-edge); border-bottom-width: 3px; border-radius: 5px; padding: 5px 7px; white-space: nowrap; }
+  .match { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .match-wrap { overflow-x: auto; }
+  .match th, .match td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--shell-edge); color: var(--muted); }
+  .match th { font-family: var(--font-display); font-size: 8px; color: var(--sand); font-weight: 400; letter-spacing: 1px; }
+  .match td:first-child { color: var(--sand); font-weight: 600; }
+  .tag { font-family: var(--font-display); font-size: 7px; padding: 3px 5px; border-radius: 3px; letter-spacing: 1px; }
+  .sat { background: var(--pink); color: var(--well); }
+  .ind { background: var(--teal); color: var(--well); }
+  .hyb { background: var(--sand); color: var(--well); }
+  .sound { justify-self: start; font-family: var(--font-display); font-size: 9px; color: var(--sand); background: transparent; border: 2px solid var(--shell-edge); border-radius: 6px; padding: 10px 14px; cursor: pointer; }
+  .sound[aria-pressed="false"] { color: var(--muted); }
+  @media (max-width: 380px) {
+    .dpad { grid-template-columns: repeat(3, 40px); grid-template-rows: repeat(3, 40px); }
+    .ab button { width: 50px; height: 50px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <header>
+    <p class="eyebrow">Seven states · one mountain pass · the Line</p>
+    <h1>12/11</h1>
+    <p class="lede">On 12/11, THC goes federally illegal everywhere but Colorado. <strong>Pufinton</strong> has to cross seven states of crackdowns, find the stoners hiding secret smoke spots, and reach <strong>the Line</strong>.</p>
+  </header>
+
+  <div class="layout">
+    <section class="console" aria-label="Game">
+      <div class="bezel">
+        <div class="bezel-label"><span class="led">POWER</span><span>4-SHADE · 160×144</span></div>
+        <canvas id="screen" tabindex="0" aria-label="12/11 game screen"></canvas>
+      </div>
+      <p class="brand">JOURNEY TO THE WEST <span>12/11</span></p>
+      <div class="controls">
+        <div class="dpad" aria-label="Direction pad">
+          <button class="up" data-btn="up" aria-label="Up">▲</button>
+          <button class="left" data-btn="left" aria-label="Left">◀</button>
+          <span class="mid"></span>
+          <button class="right" data-btn="right" aria-label="Right">▶</button>
+          <button class="down" data-btn="down" aria-label="Down">▼</button>
+        </div>
+        <div class="ab">
+          <button class="b" data-btn="b" aria-label="B button">B</button>
+          <button class="a" data-btn="a" aria-label="A button">A</button>
+        </div>
+      </div>
+      <div class="start-row">
+        <button data-btn="start" aria-label="Start button: open the burner phone">START</button>
+      </div>
+    </section>
+
+    <aside class="notes">
+      <div>
+        <h2>Controls</h2>
+        <div class="keys">
+          <span><kbd>←↑↓→</kbd> <kbd>WASD</kbd></span><span>Walk, move the cursor</span>
+          <span><kbd>Z</kbd> <kbd>ENTER</kbd></span><span>A: talk, confirm, next line</span>
+          <span><kbd>X</kbd> <kbd>BKSP</kbd></span><span>B: back out of a menu</span>
+          <span><kbd>ESC</kbd> <kbd>SHIFT</kbd></span><span>Start: open the burner phone</span>
+        </div>
+      </div>
+
+      <div>
+        <h2>Strain matchups</h2>
+        <div class="match-wrap">
+          <table class="match">
+            <thead><tr><th>Enemy</th><th>Strain</th><th>Hit it with</th></tr></thead>
+            <tbody>
+              <tr><td>Trooper</td><td><span class="tag ind">INDICA</span></td><td>Vape Blaster (Fight) <span class="tag sat">SATIVA</span></td></tr>
+              <tr><td>K-9 Unit</td><td><span class="tag sat">SATIVA</span></td><td>Smoke Ring <span class="tag hyb">HYBRID</span></td></tr>
+              <tr><td>Drone</td><td><span class="tag hyb">HYBRID</span></td><td>Cloud Burst, Hookah Hose <span class="tag ind">INDICA</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <h2>Da Shop</h2>
+        <p>Every state has a <strong>DA SHOP</strong> storefront near where you arrive. Face the door and press A to walk in.</p>
+        <ul>
+          <li><strong>Edibles</strong> heal CHILL. <strong>E-juice</strong> refills HAZE.</li>
+          <li><strong>Wraps</strong> and <strong>pipe screens</strong> feed the mini-games. Pipes and specials are yours forever.</li>
+          <li>Talk to <strong>Lefty</strong> or use the rolling table, or pick <strong>CRAFT</strong> on the burner phone anywhere.</li>
+          <li><strong>ROLL IT UP</strong>: mash A to grind, tap A in the zones, then punch in the arrows.</li>
+          <li><strong>PACK IT</strong>: catch nugs, dodge seeds, tamp in the green, then hold A and let go in the green.</li>
+          <li>Score 85+ and Lefty throws in a bonus one.</li>
+        </ul>
+      </div>
+
+      <div>
+        <h2>Ultimate moves</h2>
+        <p>Fill the <strong>HOTBOX</strong>, then look under SMOKE. Each ultimate burns one crafted item.</p>
+        <ul>
+          <li><strong>MIGHTY CROSS JOINT</strong> (cross joint): hits everyone and dazes them.</li>
+          <li><strong>GODLY BONG RIP</strong> (packed bong): hits everyone and fully heals the crew.</li>
+          <li><strong>BLUNT FORCE</strong> (blunt): the hardest single hit in the game.</li>
+          <li><strong>HAZE HURRICANE</strong> (Cloud Chaser juice): six hits plus a 3-turn smoke screen.</li>
+          <li><strong>DRAGON EXHALE</strong>: Pufinton's own, no item needed.</li>
+        </ul>
+      </div>
+
+      <div>
+        <h2>Survival tips</h2>
+        <ul>
+          <li>Tall grass is where patrols jump you. <strong>Roads are safe.</strong></li>
+          <li>Every state has a <strong>smoke spot</strong>. A session refills the crew and saves your game.</li>
+          <li>Each smoke spot host tells you the level to reach before the state's boss.</li>
+          <li>When the <strong>Hotbox</strong> gauge fills, Pufinton's Dragon Exhale shows up under Smoke.</li>
+          <li>Bosses warn you before their big hit. That's your cue for a <strong>Smoke Screen</strong>.</li>
+          <li>Seven rare strains are hidden, one per state. Each one powers up the whole crew.</li>
+        </ul>
+      </div>
+
+      <button class="sound" id="sound" aria-pressed="true">♪ SOUND ON</button>
+    </aside>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
