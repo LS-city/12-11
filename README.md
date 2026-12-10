@@ -31,6 +31,26 @@ Every state has a **DA SHOP** storefront near where you arrive. Face the door an
   - **PACK IT**: catch nugs and dodge seeds, tamp in the sweet spot, then hold A and let go in the green. Makes packed bowls and packed bongs.
   - 85+ points earns a bonus item. Under 25 it falls apart.
 
+## Timed hits
+
+When Pufinton or the crew attacks, a bar pops up. Press A as the marker crosses the green for a **NICE** hit (+20% damage). Hit the white line dead center for a **PERFECT** (+40% and extra Hotbox).
+
+When an enemy attacks, the bar turns blue. Press A in the zone to **BLOCK** (half damage), or nail the line for a **PERFECT BLOCK** (70% less). Ultimates and Dragon Exhale don't use the bar.
+
+Turn timed hits off or on any time from the burner phone (**TIMED: ON/OFF**).
+
+## Heat
+
+Every fight in a state raises your **HEAT**, shown in the top-left corner. Winning a fight adds 7 and running adds 4.
+
+| Heat | What happens |
+| --- | --- |
+| 0 to 49 | Fewer patrols than before |
+| 50+ | Patrols show up more and squads get bigger |
+| 80+ | **WANTED.** Extra backup joins fights and foes are a level higher, but they drop 50% more cash |
+
+A session at the smoke spot lays you low and sets HEAT back to 0. Getting busted drops it to 30. Every new state starts at 0.
+
 ## Ultimate moves
 
 When the **Hotbox** is full, ultimates show up under SMOKE. Each burns one crafted item and plays its own cinematic.

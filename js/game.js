@@ -40,7 +40,7 @@ function buildMap(n) {
   placeStorefront(n, m);
   return m;
 }
-function loadChapter(n) { G.ch = n; CH = CHAPTERS[n]; setTheme(n); map = buildMap(n); inShop = null; }
+function loadChapter(n) { if (G.ch !== n) G.heat = 0; G.ch = n; CH = CHAPTERS[n]; setTheme(n); map = buildMap(n); inShop = null; }
 function resetTrail() { trail = []; for (let i = 0; i < 60; i++) trail.push({ x: pl.tx * 16, y: pl.ty * 16, dir: pl.dir }); }
 function npcs() {
   if (inShop) return SHOP_NPCS.slice();
@@ -70,7 +70,7 @@ function applyState(data) {
 
 // ================= UI primitives =================
 let state = 'boot', tick = 0, busy = false, B = null;
-const ui = { text: null, menu: null, panel: null, flash: 0, target: null, caption: null, banner: null };
+const ui = { qte: null, text: null, menu: null, panel: null, flash: 0, target: null, caption: null, banner: null };
 const timers = [], puffs = [], popups = [], sparks = [];
 const wait = f => new Promise(res => timers.push({ f, res }));
 const NAME_LOOK = { PUFINTON: 'puf', MANGO: 'mango', KENNY: 'kenny', CRANE: 'crane', DOT: 'dot', LURLEEN: 'lurleen', HOLLIS: 'hollis', JEAN: 'jean', EARL: 'earl', MARLOWE: 'marlowe', WREN: 'wren', MOSS: 'moss', STRIKE: 'strike', DEE: 'dee', VOSS: 'voss', POPS: 'pops', JUNE: 'june', ROSA: 'rosa', KASK: 'kask', NEWS: 'anchor' };
@@ -129,6 +129,64 @@ function menu(items, o = {}) {
     };
   });
 }
+// ================= timed hits =================
+// A bar sweeps left to right. Press A in the green to hit harder (or, when an enemy attacks, to brace and take less).
+function qte(kind, label) {
+  if (TEST || !G || G.flags.noTimed || !B) return Promise.resolve(1);
+  const def = kind === 'def';
+  const q = { kind, label: label || (def ? 'BRACE! PRESS A' : 'TIMED HIT! PRESS A'), t: 0, dur: def ? 36 : 44, lo: def ? 0.72 : 0.68, hi: def ? 0.9 : 0.88, done: false };
+  ui.qte = q;
+  return new Promise(res => {
+    q.finish = pressed => {
+      if (q.done) return;
+      q.done = true; waiter = null;
+      const pos = q.t / q.dur, mid = (q.lo + q.hi) / 2;
+      let mul = 1;
+      if (pressed && pos >= q.lo && pos <= q.hi) {
+        const perfect = Math.abs(pos - mid) < 0.035;
+        if (def) { mul = perfect ? 0.3 : 0.5; q.result = perfect ? 'PERFECT BLOCK!' : 'BLOCKED!'; q.col = '#36d6c3'; }
+        else { mul = perfect ? 1.4 : 1.2; q.result = perfect ? 'PERFECT!' : 'NICE!'; q.col = perfect ? '#ffe14a' : '#7affc0'; if (perfect) B.hot = Math.min(100, B.hot + 6); }
+        sfx(perfect ? 'crit' : 'ok');
+      } else { q.result = pressed ? (pos < q.lo ? 'TOO EARLY' : 'TOO LATE') : 'MISSED IT'; q.col = '#a8a0c8'; }
+      q.mark = pos;
+      wait(16).then(() => { if (ui.qte === q) ui.qte = null; });
+      res(mul);
+    };
+    waiter = b => { if (b === 'a') q.finish(true); };
+  });
+}
+function drawQte() {
+  const q = ui.qte; if (!q || state !== 'battle') return;
+  const x = 96, y = 54, w = 128;
+  win(56, y - 5, 208, 32, q.kind === 'def' ? ['#1a3a4a', '#0a1a2a'] : ['#2a1a5a', '#140c30']);
+  stxt(q.done ? q.result : q.label, x + w / 2, y, q.done ? q.col : '#ffe14a', 8, 'center');
+  R(x, y + 12, w, 8, OUT); R(x + 1, y + 13, w - 2, 6, '#2a1a3a');
+  R(x + 1 + Math.round(q.lo * (w - 2)), y + 13, Math.round((q.hi - q.lo) * (w - 2)), 6, q.kind === 'def' ? '#36d6c3' : '#7affc0');
+  const mx = (q.lo + q.hi) / 2; R(x + 1 + Math.round(mx * (w - 2)), y + 13, 1, 6, '#ffffff');
+  const pos = q.done ? q.mark : q.t / q.dur;
+  R(x + Math.round(pos * (w - 2)), y + 10, 3, 12, OUT); R(x + 1 + Math.round(pos * (w - 2)), y + 11, 1, 10, q.done ? q.col : '#ff5fae');
+}
+async function brace(e) { B.defMul = await qte('def', e.name + '! BRACE (A)'); }
+// ================= heat =================
+// Every fight in a state raises HEAT. More heat, more patrols, tougher squads, more cash. A session at the smoke spot cools it off.
+const heatOf = () => (G && G.heat) || 0;
+async function addHeat(n) {
+  const before = heatOf(); G.heat = clamp(before + n, 0, 100);
+  if (before < 50 && G.heat >= 50) await say('UNKNOWN: Scanners are lighting up with your name. Lay low at the smoke spot to cool off.', 'BURNER');
+  if (before < 80 && G.heat >= 80) await say('UNKNOWN: You are WANTED in ' + CH.state + '. Bigger squads, but they carry more cash.', 'BURNER');
+}
+function drawHeat() {
+  if (state !== 'world' || inShop || !G || (ui.banner && ui.banner.a > 0)) return;
+  const h = heatOf(), wanted = h >= 80;
+  if (h <= 0 && !G.flags.heatSeen) return;
+  G.flags.heatSeen = true;
+  const x = 4, y = 4;
+  win(x, y, 100, 20, wanted && (tick >> 4) % 2 ? ['#6a1020', '#2a0610'] : ['#2a1a5a', '#140c30']);
+  stxt(wanted ? 'WANTED' : 'HEAT', x + 6, y + 6, wanted ? '#ff5a5a' : '#ffe14a');
+  const bx = x + (wanted ? 58 : 42), bw = 100 - (bx - x) - 6;
+  R(bx, y + 7, bw, 6, OUT); R(bx + 1, y + 8, bw - 2, 4, '#2a1a3a');
+  R(bx + 1, y + 8, Math.round((bw - 2) * h / 100), 4, h >= 80 ? '#ff3a4a' : h >= 50 ? '#ff8a3a' : '#ffe14a');
+}
 function waitAB() { return new Promise(res => { waiter = b => { if (b === 'a' || b === 'b') { waiter = null; sfx('blip'); res(); } }; }); }
 async function flash(times = 3) { for (let i = 0; i < times; i++) { ui.flash = 1; await wait(4); ui.flash = 0; await wait(4); } }
 function win(x, y, w, h, tint) {
@@ -176,11 +234,12 @@ async function session() {
   for (let k = 0; k < 18; k++) { puff(rnd(80, 240), rnd(70, 120), rnd(-0.2, 0.2), rnd(-0.6, -0.3), rnd(4, 9), '#e8e0f0', 80); await wait(3); }
   await wait(40);
   G.party.forEach(id => { const st = stats(id); G.members[id].chill = st.maxChill; G.members[id].haze = st.maxHaze; });
+  const cooled = heatOf() > 0; G.heat = 0;
   const ok = save();
   const others = G.party.filter(id => id !== 'puf');
   const flavor = others.length ? SESSION_LINES[pick(others)] + ' ' : '';
   sfx('heal'); ui.warm = 0;
-  await say(flavor + 'Everyone is restored.' + (ok ? ' Spot saved.' : ' (This browser blocked saving.)'));
+  await say(flavor + 'Everyone is restored.' + (cooled ? ' You laid low, and the HEAT is gone.' : '') + (ok ? ' Spot saved.' : ' (This browser blocked saving.)'));
 }
 async function shop() {
   const ids = CH.shop;
@@ -273,9 +332,12 @@ async function onStep() {
   if (t === 'E' && G.flags['beat' + G.ch] && G.ch < 7) { await fadeTo(1, 30); await enterChapter(G.ch + 1); return; }
   if (t === 'w') {
     if (G.safe > 0) { G.safe--; return; }
-    if (Math.random() < 0.11) {
-      const n = Math.min(CH.group, 1 + (Math.random() < 0.5 ? 1 : 0) + (Math.random() < 0.3 ? 1 : 0));
+    const h = heatOf();
+    if (Math.random() < 0.08 + h * 0.0009) {
+      const cap = Math.min(3, CH.group + (h >= 50 ? 1 : 0));
+      const n = Math.min(cap, 1 + (Math.random() < 0.5 ? 1 : 0) + (Math.random() < 0.3 ? 1 : 0) + (h >= 50 && Math.random() < 0.4 ? 1 : 0));
       const keys = []; for (let i = 0; i < n; i++) keys.push(pick(CH.pool));
+      if (h >= 80 && keys.length < 3 && Math.random() < 0.4) keys.push(G.ch >= 3 ? pick(['agent', 'riot']) : 'trooper');
       await battle(keys, {});
     }
   }
@@ -334,9 +396,10 @@ function statLines(id) {
 async function phone() {
   sfx('ok');
   while (true) {
-    ui.panel = { x: 8, y: 8, w: 120, h: 52, lines: ['BURNER PHONE', '$' + G.cash, 'LV ' + G.lv + '  ' + CH.state], head: true };
+    ui.panel = { x: 8, y: 8, w: 144, h: 52, lines: ['BURNER PHONE', '$' + G.cash + '  HEAT ' + heatOf(), 'LV ' + G.lv + '  ' + CH.state], head: true };
     const items = ['CREW', 'STASH', 'CRAFT', 'TEXTS'];
     if (G.party.length > 3) items.push('ORDER');
+    items.push(G.flags.noTimed ? 'TIMED: OFF' : 'TIMED: ON');
     items.push('CLOSE');
     const i = await menu(items, { x: 204, y: 8, w: 108 });
     ui.panel = null;
@@ -351,6 +414,7 @@ async function phone() {
     } else if (pickd === 'STASH') await stashField();
     else if (pickd === 'CRAFT') await craftMenu();
     else if (pickd === 'TEXTS') await say(objective(), 'TEXTS');
+    else if (pickd && pickd.startsWith('TIMED')) { G.flags.noTimed = !G.flags.noTimed; await say(G.flags.noTimed ? 'Timed hits are OFF. Attacks and hits land at normal strength.' : 'Timed hits are ON. Press A in the green for bonus damage and blocks.'); }
     else if (pickd === 'ORDER') {
       const rest = G.party.filter(id => id !== 'puf');
       await say('Pick who fights next to Pufinton.', null, true);
@@ -394,16 +458,20 @@ function foeLayout(i) {
 function partyPos(i) { return { x: 222 + i * 26, y: 52 + i * 12 }; }
 async function battle(keys, opts) {
   const lvMin = CH.lv[0], lvMax = CH.lv[1];
-  const foes = keys.map(k => makeFoe(k, ri(lvMin, lvMax)));
+  const foes = keys.map(k => makeFoe(k, ri(lvMin, lvMax) + (!opts.boss && heatOf() >= 80 ? 1 : 0)));
   sfx('encounter');
   await flash();
   ui.panel = null;
-  B = { foes, party: activeIds().map(makeActor), hot: 0, hotAnn: false, screen: 0, regen: 0, guardUp: 0, wall: 0, turn: 0, boss: !!opts.boss, shake: 0, chooser: -1, intro: 0 };
+  B = { atkMul: 1, defMul: 1, foes, party: activeIds().map(makeActor), hot: 0, hotAnn: false, screen: 0, regen: 0, guardUp: 0, wall: 0, turn: 0, boss: !!opts.boss, shake: 0, chooser: -1, intro: 0 };
   state = 'battle'; setSong(opts.boss ? 'boss' : 'battle', TRANS[G.ch]);
   tween(B, { intro: 1 }, 30);
   await wait(30);
   if (opts.boss) await say(foes[0].name + ' wants a fight!');
   else await say(foes.length === 1 ? 'A ' + foes[0].name + ' jumps out!' : foes.map(f => f.name).join(', ') + ' jump out!');
+  if (!TEST && !G.flags.qteTip) {
+    G.flags.qteTip = true;
+    await say('TIMED HITS! When the bar pops up, press A as the marker crosses the green. Attacking: hit harder. Getting hit: brace and take less. Nail the white line for a PERFECT.');
+  }
   while (true) {
     B.turn++;
     for (const f of livingFoes()) {
@@ -418,10 +486,10 @@ async function battle(keys, opts) {
     }
     const choice = await chooseAll();
     if (choice.run) {
-      if (choice.sure) { G.members[choice.by.id].haze -= choice.cost; await say('DOT floors it! The crew peels out of there.'); await endBattle(); return 'ran'; }
+      if (choice.sure) { G.members[choice.by.id].haze -= choice.cost; await say('DOT floors it! The crew peels out of there.'); await endBattle(); await addHeat(4); return 'ran'; }
       const avg = living().reduce((a, m) => a + stats(m.id).spd, 0) / Math.max(1, living().length);
       const top = Math.max(...livingFoes().map(f => f.spd));
-      if (Math.random() < clamp(0.5 + 0.05 * (avg - top), 0.2, 0.9)) { await say('The crew slips away!'); await endBattle(); return 'ran'; }
+      if (Math.random() < clamp(0.5 + 0.05 * (avg - top), 0.2, 0.9)) { await say('The crew slips away!'); await endBattle(); await addHeat(4); return 'ran'; }
       await say("Couldn't get away!");
       choice.acts = [];
     }
@@ -543,6 +611,7 @@ function dmgFoe(m, f, power, strain) {
   const ml = strain ? mult(strain, f.strain) : 1.5;
   let pw = power, pre = '';
   if (m.pass) { pw *= 2; m.pass = false; pre = 'Double! '; }
+  pw *= B.atkMul || 1;
   const r = calc(st.hit, pw, f.guard * (B.wall > 0 ? 1.6 : 1), ml, st.luck);
   f.hp = Math.max(0, f.hp - r.d); f.flash = 20; B.shake = r.crit ? 14 : 8; sfx(r.crit ? 'crit' : 'hit'); popup(f, r.d, r.crit ? '#ffe14a' : ml > 1 ? '#7affc0' : '#fff');
   const L = foeLayout(B.foes.indexOf(f)); spark(L.cx, L.mid, ml > 1 ? '#7affc0' : '#ffffff');
@@ -554,7 +623,7 @@ function dmgFoe(m, f, power, strain) {
 function hurt(e, m, power) {
   if (B.screen > 0 && Math.random() < 0.5) return `The smoke hides ${m.msg}. Missed!`;
   const st = stats(m.id), cur = G.members[m.id];
-  const r = calc(e.hit, power, st.guard * (B.guardUp > 0 ? 1.5 : 1), 1, 3);
+  const r = calc(e.hit, power * (B.defMul || 1), st.guard * (B.guardUp > 0 ? 1.5 : 1), 1, 3);
   cur.chill = Math.max(0, cur.chill - r.d); m.flash = 20; B.shake = 10; sfx('hurt'); popupParty(m, r.d);
   B.hot = Math.min(100, B.hot + 8);
   let s = (r.crit ? 'Ouch! ' : '') + `${m.msg} lost ${r.d}.`;
@@ -579,11 +648,13 @@ async function shootAt(targets, c, big, from) {
   await wait(big ? 20 : 14);
 }
 async function doAction(m, act) {
+  B.atkMul = 1;
   if (m.par > 0 && Math.random() < 0.35) { await say(`${m.msg} is too paranoid to move!`); return; }
   const cur = G.members[m.id];
   if (act.t === 'fight') {
     const w = CREW[m.id].weapon, head = `${m.msg} ${w.verb}`;
     let out = [];
+    B.atkMul = await qte('atk');
     await lungeActor(m);
     if (w.kind === 'all') { const fs = livingFoes(); await shootAt(fs, 2, false, m); out = fs.map(f => dmgFoe(m, f, w.power, w.strain)); }
     else if (w.kind === 'multi') {
@@ -595,6 +666,7 @@ async function doAction(m, act) {
       out.push(dmgFoe(m, f, w.power, w.strain));
       if (w.kind === 'double' && f.hp > 0) { await wait(8); out.push(dmgFoe(m, f, w.power, w.strain)); }
     }
+    B.atkMul = 1;
     await say(head + ' ' + out.filter(Boolean).join(' '));
     return;
   }
@@ -621,6 +693,7 @@ async function doAction(m, act) {
   if (s.hot) { if (B.hot < 100) { await say('The HOTBOX is not full.'); return; } B.hot = 0; B.hotAnn = false; }
   else { if (cur.haze < s.cost) { await say(`${m.msg} is out of HAZE.`); return; } cur.haze -= s.cost; }
   const head = `${m.msg} ${s.text}`;
+  B.atkMul = s.power && !s.hot ? await qte('atk') : 1;
   await lungeActor(m);
   if (s.tgt === 'enemy') {
     let f = B.foes[act.target]; if (!f || f.hp <= 0) f = livingFoes()[0];
@@ -663,8 +736,8 @@ async function doAction(m, act) {
   }
 }
 function randMember() { const l = living(); return l.length ? pick(l) : null; }
-async function hitOne(e, pw, verb) { const t = randMember(); if (!t) return; await lungeFoe(e); await say(`${e.name} ${verb}! ` + hurt(e, t, pw)); }
-async function hitAll(e, pw, verb) { await lungeFoe(e); const out = living().map(t => hurt(e, t, pw)); await say(`${e.name} ${verb}! ` + out.join(' ')); }
+async function hitOne(e, pw, verb) { const t = randMember(); if (!t) return; await brace(e); await lungeFoe(e); const s = hurt(e, t, pw); B.defMul = 1; await say(`${e.name} ${verb}! ` + s); }
+async function hitAll(e, pw, verb) { await brace(e); await lungeFoe(e); const out = living().map(t => hurt(e, t, pw)); B.defMul = 1; await say(`${e.name} ${verb}! ` + out.join(' ')); }
 async function statusOne(e, st, verb) {
   const t = randMember(); if (!t) return;
   await lungeFoe(e);
@@ -696,12 +769,12 @@ const AI = {
     if (B.turn % 4 === 3) { e.tele = true; return say('CRANE reaches for his cuffs...'); }
     if (e.hp < e.maxHp * 0.5 && (e.heals || 0) < 2 && Math.random() < 0.4) { e.heals = (e.heals || 0) + 1; e.hp = Math.min(e.maxHp, e.hp + 20); return say('CRANE radios for backup. A trooper tosses him a donut. +20!'); }
     if (Math.random() < 0.35) return statusOne(e, 'par', 'yells through a MEGAPHONE at');
-    const t = randMember(); await lungeFoe(e); let s = 'CRANE does a BATON COMBO! ' + hurt(e, t, 0.75); if (!t.ko) { await wait(8); s += ' ' + hurt(e, t, 0.75); } return say(s);
+    const t = randMember(); await brace(e); await lungeFoe(e); let s = 'CRANE does a BATON COMBO! ' + hurt(e, t, 0.75); if (!t.ko) { await wait(8); s += ' ' + hurt(e, t, 0.75); } B.defMul = 1; return say(s);
   },
   async hollis(e) {
     if (B.turn % 3 === 0 && adds(e) < 2) { summon('k9'); return say('SGT. HOLLIS whistles. A K-9 UNIT bounds in!'); }
     if (Math.random() < 0.3) return statusOne(e, 'par', 'points a RADAR GUN at');
-    const t = randMember(); await lungeFoe(e); let s = 'HOLLIS swings his FLASHLIGHT twice! ' + hurt(e, t, 0.7); if (!t.ko) { await wait(8); s += ' ' + hurt(e, t, 0.7); } return say(s);
+    const t = randMember(); await brace(e); await lungeFoe(e); let s = 'HOLLIS swings his FLASHLIGHT twice! ' + hurt(e, t, 0.7); if (!t.ko) { await wait(8); s += ' ' + hurt(e, t, 0.7); } B.defMul = 1; return say(s);
   },
   async marlowe(e) {
     const r = Math.random();
@@ -728,7 +801,7 @@ const AI = {
     if (e.tele) { e.tele = false; return hitAll(e, 1.4, 'swings the THRESHER'); }
     if (B.turn % 3 === 2) { e.tele = true; return say('THE COMBINE revs its engine. The blades start spinning...'); }
     if (Math.random() < 0.5) return hitAll(e, 0.75, 'HARVESTS everything in its path');
-    const t = randMember(); t.dry = 2; await lungeFoe(e); return say('THE COMBINE fires a GRAIN BLAST! ' + hurt(e, t, 1.2) + (t.ko ? '' : ` ${t.msg} gets COTTONMOUTH.`));
+    const t = randMember(); t.dry = 2; await brace(e); await lungeFoe(e); const gs = hurt(e, t, 1.2); B.defMul = 1; return say('THE COMBINE fires a GRAIN BLAST! ' + gs + (t.ko ? '' : ` ${t.msg} gets COTTONMOUTH.`));
   },
   async kask(e) {
     const n = e.phase2 && Math.random() < 0.6 ? 2 : 1;
@@ -761,12 +834,15 @@ async function gainXp(n) {
 async function winBattle() {
   await wait(24);
   B.won = 1;
-  const xp = B.foes.reduce((a, f) => a + f.xpv, 0), cash = B.foes.reduce((a, f) => a + f.cashv, 0);
+  const hotCash = !B.boss && heatOf() >= 80;
+  const xp = B.foes.reduce((a, f) => a + f.xpv, 0), cash = Math.round(B.foes.reduce((a, f) => a + f.cashv, 0) * (hotCash ? 1.5 : 1));
   G.cash += cash;
   await say(B.boss ? `${B.foes[0].name} is beaten! Got ${xp} XP and $${cash}.` : `The Task Force retreats! Got ${xp} XP and $${cash}.`);
   if (!B.boss && Math.random() < 0.3) { const id = pick(['chips', 'drink', 'chips', 'burrito', 'drops']); G.inv[id] = (G.inv[id] || 0) + 1; await say('They dropped some ' + ITEMS[id].name + '!'); }
   if (xp) await gainXp(xp);
+  const wasBoss = B.boss;
   await endBattle();
+  if (!wasBoss) await addHeat(7);
   return 'win';
 }
 async function endBattle() {
@@ -785,7 +861,7 @@ async function lose() {
   await card(`The Task Force takes $${lost} and lets you go with a warning. This time.\n\nYou wake up ${met ? 'at the smoke spot.' : 'back where you started.'}`, 'BUSTED.');
   SC = null;
   G.party.forEach(id => { const st = stats(id); G.members[id].chill = st.maxChill; G.members[id].haze = st.maxHaze; });
-  G.safe = 3;
+  G.safe = 3; G.heat = Math.min(heatOf(), 30);
   const p = met ? CH.spot : CH.start;
   pl.tx = p[0]; pl.ty = p[1]; pl.dir = p[2]; pl.moving = false; pl.prog = 0; resetTrail();
   state = 'world'; setSong('world', TRANS[G.ch]);
@@ -807,6 +883,7 @@ function update() {
   }
   for (let i = timers.length - 1; i >= 0; i--) if (--timers[i].f <= 0) { const t = timers.splice(i, 1)[0]; t.res(); }
   stepTweens();
+  if (ui.qte && !ui.qte.done && ++ui.qte.t >= ui.qte.dur) ui.qte.finish(false);
   shopUpdate();
   if (ui.text && ui.text.n < ui.text.total) { ui.text.n += ui.text.card ? 1 : 1.5; if (tick % 3 === 0 && !ui.text.card) sfx('type'); }
   for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.x += p.vx; p.y += p.vy; if (--p.life <= 0) puffs.splice(i, 1); }
@@ -1043,6 +1120,8 @@ function drawUI() {
       if (done && (tick >> 4) % 2) { R(302, 168, 7, 2, '#ffe14a'); R(303, 170, 5, 1, '#ffe14a'); R(304, 171, 3, 1, '#ffe14a'); }
     }
   }
+  drawHeat();
+  drawQte();
   drawCaption();
   if (ui.flash) R(0, 0, W, H, '#ffffff');
 }
