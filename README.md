@@ -51,6 +51,36 @@ Every fight in a state raises your **HEAT**, shown in the top-left corner. Winni
 
 A session at the smoke spot lays you low and sets HEAT back to 0. Getting busted drops it to 30. Every new state starts at 0.
 
+## Duo moves
+
+From Chapter 4 on, when the **Hotbox** is half full, two crew members fighting side by side can team up. Duo moves show up under SMOKE marked **DUO** and use half the Hotbox. Every pair in the crew has one, so switch up who fights (START, then ORDER) to find all 12.
+
+| Duo | Pair | Effect |
+| --- | --- | --- |
+| Hotbox Drift | Puf + Dot | Hits every enemy, may daze |
+| Soul Food | Puf + Jean | Heals the crew 60% and cures |
+| Signal Fire | Puf + Wren | Hits every enemy and jams them |
+| Strike Zone | Puf + Strike | Huge single hit |
+| Old Flame | Puf + Pops | Hits every enemy and burns |
+| Meals on Wheels | Dot + Jean | Heals 50% and revives anyone down |
+| Ghost Route | Dot + Wren | Hits every enemy and jams them |
+| Back Roads | Dot + Pops | Smoke screen plus healing over time |
+| Kitchen Raid | Jean + Strike | Big single hit |
+| Family Recipe | Jean + Pops | Healing over time plus guard up |
+| Inside Job | Wren + Strike | Big single hit and steals an item |
+| Old School New School | Wren + Pops | Heals, cures and raises guard |
+
+## Side jobs
+
+Moss (Arkansas), Dee (Oklahoma) and June (Kansas) each have a side job: run off a certain number of one kind of Task Force unit. Track progress under TEXTS on the burner, then go back to them for cash and rare gear.
+
+## Story extras
+
+- Somebody outside the network has been texting Puf since the first morning. Keep an eye on the burner.
+- Between chapters 4 and 7 you can hear the Task Force on a secure channel.
+- Your choice about Strike in Oklahoma comes back in the final fight.
+- Find all **7 rare strains** for the true ending.
+
 ## Ultimate moves
 
 When the **Hotbox** is full, ultimates show up under SMOKE. Each burns one crafted item and plays its own cinematic.

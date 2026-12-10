@@ -58,6 +58,28 @@ const SKILLS = {
   hurricane: { name: 'HAZE HURRICANE', full: 'HAZE HURRICANE', hot: true, ult: 'chaser', anim: 'hurricane', tgt: 'all', power: 0.95, hits: 6, text: 'whips up a HAZE HURRICANE!' }
 };
 const ULTS = ['cross', 'bongrip', 'blunt', 'hurricane'];
+// DUO MOVES: unlocked in Chapter 4. Both crew members must be fighting. Costs half the HOTBOX.
+const DUOS = {
+  drift: { pair: ['puf', 'dot'], name: 'HOTBOX DRIFT', tgt: 'all', power: 1.6, stun: 0.5, col: '#ff8a3a', text: 'PUF and DOT pull a HOTBOX DRIFT through the whole squad!' },
+  soul: { pair: ['puf', 'jean'], name: 'SOUL FOOD', tgt: 'party', heal: 0.6, cure: true, text: 'PUF and JEAN serve up SOUL FOOD. Everybody eats!' },
+  signal: { pair: ['puf', 'wren'], name: 'SIGNAL FIRE', tgt: 'all', power: 1.4, jam: true, col: '#7affc0', text: 'WREN hacks the radios while PUF lights a SIGNAL FIRE!' },
+  zone: { pair: ['puf', 'strike'], name: 'STRIKE ZONE', tgt: 'enemy', power: 3.4, col: '#ffe14a', text: 'STRIKE bowls PUF down the lane. STRIKE ZONE!' },
+  flame: { pair: ['puf', 'pops'], name: 'OLD FLAME', tgt: 'all', power: 1.2, burn: 3, col: '#ff6a3a', text: 'POPS shows PUF how they lit up in 1974. OLD FLAME!' },
+  wheels: { pair: ['dot', 'jean'], name: 'MEALS ON WHEELS', tgt: 'party', heal: 0.5, revive: 0.35, text: 'DOT drives, JEAN serves. MEALS ON WHEELS!' },
+  inside: { pair: ['wren', 'strike'], name: 'INSIDE JOB', tgt: 'enemy', power: 2.2, steal: true, col: '#b88aff', text: 'WREN distracts, STRIKE swipes. INSIDE JOB!' },
+  recipe: { pair: ['jean', 'pops'], name: 'FAMILY RECIPE', tgt: 'party', regen: true, guard: true, text: 'JEAN and POPS cook up a FAMILY RECIPE!' },
+  backroad: { pair: ['dot', 'pops'], name: 'BACK ROADS', tgt: 'party', screen: true, regen: true, text: 'DOT and POPS know every BACK ROAD. The crew vanishes!' },
+  hustle: { pair: ['dot', 'wren'], name: 'GHOST ROUTE', tgt: 'all', power: 1.1, jam: true, col: '#36d6c3', text: 'WREN feeds DOT a GHOST ROUTE. They never see it coming!' },
+  sweep: { pair: ['jean', 'strike'], name: 'KITCHEN RAID', tgt: 'enemy', power: 2.6, col: '#ffb070', text: 'JEAN swings, STRIKE follows through. KITCHEN RAID!' },
+  sage: { pair: ['wren', 'pops'], name: 'OLD SCHOOL NEW SCHOOL', tgt: 'party', heal: 0.35, cure: true, guard: true, text: 'POPS talks, WREN listens. OLD SCHOOL NEW SCHOOL!' }
+};
+// Task Force scanner chatter between chapters 4 to 7
+const SCANNER = {
+  4: [['KASK', 'All units. The McDaniels crew crossed Mississippi. Three checkpoints, three failures.'], ['KASK', 'Put drones over every ridge in the Ozarks. I want eyes, not arrests. Not yet.']],
+  5: [['KASK', 'Agent Voss. Your asset in Oklahoma is ready?'], ['VOSS', 'He is scared for his family business. He will talk.'], ['KASK', '...Fine. Do it by the book.']],
+  6: [['KASK', 'Voss lost him. The drones lost him. Marlowe lost his barge.'], ['KASK', 'Send THE COMBINE to Kansas.'], ['KASK', '...My brother made it as far as Kansas once. Twenty years ago.']],
+  7: [['KASK', 'All Colorado units, fall back to the pass.'], ['KASK', 'I will hold the Line myself.']]
+};
 // base / grow: [chill, haze, hit, guard, speed, luck]
 const CREW = {
   puf: { name: 'PUF', msg: 'PUFINTON', full: 'McDANIELS', role: 'TALKER', look: 'puf', base: [30, 10, 6, 3, 5, 5], grow: [7, 3, 2, 1, 1, 1], weapon: { name: 'VAPE BLASTER', strain: 'SATIVA', kind: 'one', power: 1, verb: 'fires the VAPE BLASTER!' }, skills: [['ring', 1], ['screen', 1, 'screen'], ['burst', 3], ['pass', 6]] },
@@ -229,6 +251,10 @@ const CHAPTERS = {
     },
     host: { x: 18, y: 5, look: 'wren', name: 'WREN', ask: 'Network is up. What do you need?', bye: 'I will keep the radios on.' },
     npc: { x: 8, y: 13, look: 'moss', name: 'MOSS', gift: ['brew', 1],
+      job: { foe: 'drone', n: 4, title: 'GROUNDED',
+        ask: [['MOSS', 'Those drones scared off every bird on the mountain. Knock 4 DRONES out of the sky for me?']],
+        done: [['MOSS', 'Hear that? Birds. First time in weeks.'], ['MOSS', 'Take this. Found it in a hiker box. Competition stuff.']],
+        reward: { inv: { chaser: 1, brew: 1 }, cash: 40 } },
       first: [['MOSS', 'Hiked the whole Ozark trail. The drones are new.'], ['MOSS', 'Take this cold brew. It will get anybody back on their feet.']],
       lines: ['Cold brew revives someone who went down. Worth every dollar.', 'Drones fly in packs up here. Hit them all at once.', 'The big drone on the ridge charges before it fires. You will see it glow.'] },
     boss: { x: 2, y: 6, look: null, name: 'WARDEN', foes: ['warden'],
@@ -239,9 +265,12 @@ const CHAPTERS = {
     async intro() { await card('ARKANSAS. The Ozarks.\n\nThe Hotbox climbs into the hills. No signal, no patrols for miles.\n\nThen the drones start following you.', 'CHAPTER 4'); },
     arrive: [['BURNER', 'UNKNOWN: Find the cave with the radio light. The network runs through there.']],
     async meet() {
-      await talk([['WREN', 'Oh. You found the cave. That means they could too.'], ['WREN', "I'm Wren. I run the network. Every text you've been getting? Me."], ['WREN', 'The Line is real. An old mountain pass in southern Colorado. The ban stops there. The Task Force stops there.'], ['WREN', 'But something is wrong. The Task Force keeps knowing where you will be before you get there.'], ['WREN', 'Someone in the network is talking. I am coming with you until I figure out who.']]);
+      await talk([['WREN', 'Oh. You found the cave. That means they could too.'], ['WREN', "I'm Wren. I run the network. Most of the texts you've been getting? Me."], ['WREN', 'The Line is real. An old mountain pass in southern Colorado. The ban stops there. The Task Force stops there.'], ['WREN', 'But not the first one. The text that sent you to Mango? That number is not mine. It is not anybody in the network.'], ['PUFINTON', 'Then who sent it?'], ['WREN', 'No idea. And something else is wrong. The Task Force keeps knowing where you will be before you get there.'], ['WREN', 'Someone in the network is talking. I am coming with you until I figure out who.']]);
+      G.flags.mystery = true;
       await join('wren', 'WREN joined the crew! BRAINS. JAM SIGNAL stops drones cold.');
       await talk([['WREN', 'The Warden Drone guards the west ridge. LV 10, and bring eye drops for cottonmouth.']]);
+      G.flags.duo = true; sfx('level');
+      await talk(['DUO MOVES unlocked! When the HOTBOX is half full, two crew members fighting together can team up under SMOKE.', ['WREN', 'Every pair in this crew has a move. Mix up who fights and find them all.']]);
     },
     tips: ['JAM SIGNAL always works on drones. Even big ones.', 'My paper stars hit two or three times. Good for finishing off weak ones.', 'The Warden charges before its big attack. Smoke Screen when you see it glow.', 'There is a rare strain growing up near the north trees.']
   },
@@ -259,6 +288,10 @@ const CHAPTERS = {
     },
     host: { x: 16, y: 7, look: 'strike', name: 'STRIKE', ask: 'Back room is open. What do you need?', bye: 'Lanes are always open for you, Puf.' },
     npc: { x: 10, y: 9, look: 'dee', name: 'DEE', gift: ['burrito', 2],
+      job: { foe: 'agent', n: 3, title: 'SECRET RECIPE',
+        ask: [['DEE', 'One of those undercover creeps lifted my green chile recipe right off the wall. Bust 3 UNDERCOVERS and I bet one of them has it.']],
+        done: [['DEE', 'My recipe! Grease stain and all.'], ['DEE', 'Free food for life. Starting with this box.']],
+        reward: { inv: { munchie: 1, cookie: 2 }, cash: 50 } },
       first: [['DEE', 'Voss came into my diner last week asking about a guy in a beanie and sunglasses. Funny, huh?'], ['DEE', 'Here. On the house. You look like you have been driving a long time.']],
       lines: ['Undercover cops bump into you and your snacks are gone. Watch your pockets.', 'Voss changes his whole look mid-conversation. Weirdest man I ever served.', 'Strike has been nervous lately. Jumps every time his phone buzzes.'] },
     boss: { x: 2, y: 10, look: 'voss', name: 'VOSS', foes: ['voss'],
@@ -267,7 +300,7 @@ const CHAPTERS = {
       post: [] },
     tiles: { L: 'STRIKE LANES. Half the neon pins still light up.', D: 'Strike Lanes. CLOSED, says the sign. The back door says otherwise.', '#': 'Strike Lanes.', o: 'An old oil pump, nodding at nothing.', S: 'HISTORIC ROUTE 66.' },
     async intro() { await card('OKLAHOMA. Route 66.\n\nDust, wind, and a bowling alley that should have closed years ago.', 'CHAPTER 5'); },
-    arrive: [['BURNER', 'WREN: Strike Lanes, off 66. Strike is network. Should be safe.']],
+    arrive: [['BURNER', 'WREN: Strike Lanes, off 66. Strike is network. Should be safe.'], ['BURNER', '*bzzt*\nUNKNOWN: Watch who you trust on 66. Somebody is selling your route.'], ['WREN', '...That is the number. The one I could not trace.']],
     async meet() {
       await talk([['STRIKE', 'Pufinton! Man, I have been following your whole trip. Everybody has.'], ['STRIKE', 'Lanes are closed but the back room is open. Always is.'], ['STRIKE', 'Agent Voss is camped at the west edge of town. Undercover. Real slippery.'], ['STRIKE', 'Let me roll with you. I hit hard and I hit fast.']]);
       await join('strike', 'STRIKE joined the crew! SNEAK. GRINDERS hit twice. PICKPOCKET steals items.');
@@ -304,6 +337,10 @@ const CHAPTERS = {
     },
     host: { x: 17, y: 12, look: 'pops', name: 'POPS', ask: 'Sit a while. What do you need?', bye: 'Mind the wheat, son.' },
     npc: { x: 8, y: 14, look: 'june', name: 'JUNE', gift: ['gumbo', 1],
+      job: { foe: 'riot', n: 3, title: 'HOLD THE FIELD',
+        ask: [['JUNE', 'Riot cops have been stomping through the north field every night. Run off 3 RIOT COPS and they might leave the rest alone.']],
+        done: [['JUNE', 'Quiet night for once. Thank you.'], ['JUNE', 'Grandpa kept these in the barn rafters. He would want you to have them.']],
+        reward: { inv: { hemp: 2, papers: 2 }, cash: 60 } },
       first: [['JUNE', 'My family farmed this land four generations. The Combine flattened the south field in an afternoon.'], ['JUNE', 'Take this. Pops says you are the real thing.']],
       lines: ['The Combine revs before the big swing. Get your smoke up.', 'Riot cops and drones together. Hit them with something that hits everybody.', 'Pops grew in that silo for fifty years. Nobody ever found it.'] },
     boss: { x: 3, y: 2, look: null, name: 'COMBINE', foes: ['combine'],
@@ -319,7 +356,7 @@ const CHAPTERS = {
     async meet() {
       await talk([['POPS', 'Saw you coming a mile off. That van is done, son.'], ['POPS', 'I grew my first plant in 1974. It has been illegal more years than it was ever legal. This ban is just the weather changing back.'], ['POPS', 'But there is a machine on the north road. The Task Force calls it THE COMBINE. It flattens fields. And people.'], ['POPS', 'I am too old to watch another one of these from my porch. I am coming.']]);
       await join('pops', 'POPS joined the crew! ELDER. SLOW BURN heals over time. OLD WISDOM cures and toughens.');
-      await talk([['POPS', 'LV 14 before we tangle with that thing.']]);
+      await talk([['POPS', 'LV 14 before we tangle with that thing.'], ['WREN', 'Puf. I finally traced that unknown number.'], ['WREN', 'It pings off a Task Force tower. In Colorado. Right at the Line.'], ['PUFINTON', 'So the Task Force has been texting me the way out?'], ['WREN', 'Somebody inside has. And they have been right every single time.']]);
     },
     tips: ['SLOW BURN keeps healing for three turns. Light it early.', 'OLD WISDOM clears paranoia and cottonmouth, and stiffens everybody up.', 'The Combine is INDICA. Something SATIVA will cut it.', 'Rare strain in the far south wheat. I planted it myself, years ago.']
   },
@@ -342,13 +379,18 @@ const CHAPTERS = {
       block: ['A line of riot shields blocks the pass. Better talk to Rosa at the cabin first.'],
       pre: [['KASK', 'McDaniels. Seven states. I have read every report.'], ['KASK', 'You think this is about a plant. It is about order. Someone has to hold the line.'], ['PUFINTON', "Yeah. That's why we came."]],
       post: [['KASK', '...Go. Before I change my mind.']] },
+    async afterBoss() {
+      sfx('blip');
+      await talk([['BURNER', '*bzzt*\nUNKNOWN: Told you Mango knew the way.'], 'Pufinton looks up. Commander Kask is lowering a phone.', ['PUFINTON', '...It was you. The first text. The warnings.'], ['KASK', 'My brother ran for this line in another crackdown, twenty years ago. He did not make it.'], ['KASK', 'I hold the line because that is my job. But somebody had to prove it could still be crossed.'], ['KASK', 'Seven states. Every checkpoint I built. And you walked through all of them.'], ['WREN', 'You set up the whole Task Force to lose to us?'], ['KASK', 'No. I set it up to win. You just did not let it.'], ['KASK', 'Now go. If anyone asks, I never had this phone.']]);
+      G.flags.kaskReveal = true;
+    },
     tiles: { C: "Rosa's ranger cabin. Smoke curls out of the chimney.", D: "Rosa's ranger cabin.", '^': 'The Rockies. Cold, quiet and enormous.', S: 'WELCOME TO COLORFUL COLORADO.' },
     async intro() { await card('COLORADO. The Line.\n\nNo van. Not much money. One mountain pass between the crew and the last sanctuary.', 'CHAPTER 7'); },
     arrive: [['BURNER', 'UNKNOWN: Ranger cabin, halfway up the trail. Ask for Rosa. Last smoke spot before the Line.']],
     async meet() {
-      await talk([['ROSA', 'You made it. Do you know how many people are rooting for you right now?'], ['ROSA', 'Commander Vera Kask is at the Line herself. She believes this ban is saving people. She will not just step aside.'], ['ROSA', 'Rest. Eat. When you are ready, the pass is up the trail. Get to LV 16 if you can.']]);
+      await talk([['ROSA', 'You made it. Do you know how many people are rooting for you right now?'], ['ROSA', 'Commander Vera Kask is at the Line herself. She believes this ban is saving people. She will not just step aside.'], ['ROSA', 'Funny thing. A number I did not know texted me a week ago. Said keep the cabin stocked, a guy in a beanie is coming.'], ['PUFINTON', 'No name?'], ['ROSA', 'No name. Just a 719 number. That is a Colorado area code.'], ['ROSA', 'One more thing. Old growers say if you carry all seven rare strains across the Line, you can start over with them. Something to think about.'], ['ROSA', 'Rest. Eat. When you are ready, the pass is up the trail. Get to LV 16 if you can.']]);
     },
-    tips: ['Kask switches tactics like Crane did. Watch her strain.', 'When she gives the ARREST ORDER, her next hit is huge. Smoke Screen.', 'Halfway through, she stops holding back. She gets a lot faster.', 'One last rare strain grows up here in the snow.']
+    tips: ['Kask switches tactics like Crane did. Watch her strain.', 'Carry all seven rare strains across the Line. Trust me.', 'When she gives the ARREST ORDER, her next hit is huge. Smoke Screen.', 'Halfway through, she stops holding back. She gets a lot faster.', 'One last rare strain grows up here in the snow.']
   }
 };
 const SESSION_LINES = {

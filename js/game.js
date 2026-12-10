@@ -14,12 +14,20 @@ function stats(id) {
   return { maxChill: b[0] + g[0] * L, maxHaze: b[1] + g[1] * L + G.bonus * 2, hit: b[2] + g[2] * L + (K.grinder ? 2 : 0), guard: b[3] + g[3] * L, spd: b[4] + g[4] * L, luck: b[5] + g[5] * L + G.bonus + (K.lighter ? 3 : 0) };
 }
 function activeIds() { return G.party.slice(0, 3); }
+const duoUnlocked = () => !!(G.flags.duo || G.ch >= 5);
+function duosFor(id) {
+  if (!duoUnlocked() || !B || B.hot < 50) return [];
+  const up = B.party.filter(m => !m.ko).map(m => m.id);
+  return Object.keys(DUOS).filter(k => { const p = DUOS[k].pair; return p.includes(id) && p.every(x => up.includes(x)); })
+    .map(k => Object.assign({ id: k, duo: true, cost: 0 }, DUOS[k], { name: DUOS[k].name }));
+}
 function skillsOf(id, inBattle) {
   const list = CREW[id].skills.filter(([k, lv, flag]) => G.lv >= lv && (!flag || G.flags[flag])).map(([k]) => Object.assign({ id: k }, SKILLS[k]));
   if (inBattle && B && B.hot >= 100) {
     if (id === 'puf') list.push(Object.assign({ id: 'dragon' }, SKILLS.dragon));
     ULTS.forEach(k => { if (G.inv[SKILLS[k].ult] > 0) list.push(Object.assign({ id: k }, SKILLS[k])); });
   }
+  if (inBattle && B) list.push(...duosFor(id));
   return list;
 }
 async function join(id, text) {
@@ -271,10 +279,38 @@ async function npcTalk() {
     G.flags[k] = true;
     await talk(N.first);
     if (N.gift) { G.inv[N.gift[0]] = (G.inv[N.gift[0]] || 0) + N.gift[1]; sfx('ok'); await say('Got ' + N.gift[1] + ' ' + ITEMS[N.gift[0]].name + '.'); }
+    if (N.job) await offerJob(N);
+  } else if (N.job && await jobTalk(N)) {
+    // handled by the job
   } else {
     G.flags.nt = (G.flags.nt || 0) + 1;
     await say(N.lines[G.flags.nt % N.lines.length], N.name);
   }
+}
+// ---- side jobs: knock out a number of one foe type for an NPC ----
+const jobKey = () => 'job' + G.ch;
+async function offerJob(N) {
+  await talk(N.job.ask);
+  G.flags[jobKey()] = 'on'; G.kills = G.kills || {}; G.kills[jobKey()] = 0;
+  sfx('ok'); await say(`SIDE JOB: ${N.job.title}. Beat ${N.job.n} ${FOES[N.job.foe].name}S. Check TEXTS on the burner for progress.`);
+}
+async function jobTalk(N) {
+  const st = G.flags[jobKey()], have = (G.kills && G.kills[jobKey()]) || 0;
+  if (!st) { await offerJob(N); return true; }
+  if (st === 'paid') return false;
+  if (have < N.job.n) { await say(`${have} of ${N.job.n} ${FOES[N.job.foe].name}S so far. Keep at it!`, N.name); return true; }
+  await talk(N.job.done);
+  const r = N.job.reward, got = [];
+  for (const k in r.inv || {}) { G.inv[k] = (G.inv[k] || 0) + r.inv[k]; got.push(r.inv[k] + ' ' + ITEMS[k].name); }
+  if (r.cash) { G.cash += r.cash; got.push('$' + r.cash); }
+  G.flags[jobKey()] = 'paid'; sfx('level');
+  await say('SIDE JOB DONE! Got ' + got.join(', ') + '.');
+  return true;
+}
+function jobLine() {
+  const N = CH.npc; if (!N || !N.job || G.flags[jobKey()] !== 'on') return '';
+  const have = Math.min(N.job.n, (G.kills && G.kills[jobKey()]) || 0);
+  return ` SIDE JOB ${N.job.title}: ${have}/${N.job.n} ${FOES[N.job.foe].name}S` + (have >= N.job.n ? `. Go see ${N.name}!` : '.');
 }
 async function bossTalk() {
   const Bo = CH.boss;
@@ -295,14 +331,18 @@ async function ending() {
   await endingScene();
   const rare = [1, 2, 3, 4, 5, 6, 7].filter(n => G.flags['rare' + n]).length;
   await card('At dawn the crew walks across the Colorado line. Nobody stops them.\n\nThe snow is quiet. Somebody starts laughing, and then everybody is.', 'THE LINE');
-  if (G.flags.forgave) await card('Strike crosses last, carrying everyone\'s bags. He says it is the least he can do. Nobody argues.');
+  if (G.flags.forgave && G.flags.strikeSaved) await card('Strike crosses last, carrying everyone\'s bags and a bruise shaped like a Task Force baton. He says it is the least he can do. Nobody argues. Nobody calls him a snitch ever again.');
+  else if (G.flags.forgave) await card('Strike crosses last, carrying everyone\'s bags. He says it is the least he can do. Nobody argues.');
+  else if (G.flags.strikeReturned) await card('Strike walks the crew to the Line, shakes Puf\'s hand, and drives back to Oklahoma with the alley crew. He leaves the back room unlocked. Always.');
   else await card('Back in Oklahoma, Strike reopens the alley. He leaves the back room unlocked. Always.');
+  if (G.flags.kaskReveal) await card('Commander Kask files her report: SUBJECTS NOT LOCATED. Then she turns off a phone with a 719 number and drops it in the snow.');
   await card('Dot drives tourists through the mountains in a borrowed truck. Jean opens a gumbo spot in Denver with a line around the block.\n\nWren rebuilds the network for the next person who has to run.');
   await card('Pops grows something legal for the first time in fifty years and complains that it feels wrong.\n\nMango, Kenny, Lurleen, Earl, Moss, Dee, June and Rosa all get a postcard.');
   await card('And Pufinton sits on a porch in the mountains, takes a slow hit, and for the first time since 12/11 he is not looking over his shoulder.');
+  if (rare === 7) { G.flags.trueEnd = true; await fadeTo(1, 30); await seedsScene(); }
   await fadeTo(1, 30);
   await creditsRoll();
-  await card(`You found ${rare} of 7 rare strains.\nParty LV ${G.lv}.\n\nThanks for playing.`, 'THE END');
+  await card(`You found ${rare} of 7 rare strains.\nParty LV ${G.lv}.\n\n` + (rare === 7 ? 'TRUE ENDING: THE SEVEN SEEDS.\n\nThanks for playing.' : 'Find all 7 rare strains for the true ending.\n\nThanks for playing.'), 'THE END');
   await title();
 }
 async function interact() {
@@ -413,7 +453,7 @@ async function phone() {
       await waitAB(); ui.panel = null;
     } else if (pickd === 'STASH') await stashField();
     else if (pickd === 'CRAFT') await craftMenu();
-    else if (pickd === 'TEXTS') await say(objective(), 'TEXTS');
+    else if (pickd === 'TEXTS') await say(objective() + jobLine(), 'TEXTS');
     else if (pickd && pickd.startsWith('TIMED')) { G.flags.noTimed = !G.flags.noTimed; await say(G.flags.noTimed ? 'Timed hits are OFF. Attacks and hits land at normal strength.' : 'Timed hits are ON. Press A in the green for bonus damage and blocks.'); }
     else if (pickd === 'ORDER') {
       const rest = G.party.filter(id => id !== 'puf');
@@ -482,6 +522,14 @@ async function battle(keys, opts) {
       if (f.key === 'kask' && !f.phase2 && f.hp <= f.maxHp / 2) {
         f.phase2 = true;
         await talk([['KASK', 'Enough. No more warnings.'], 'KASK is moving a lot faster now!']);
+        if (G.flags.left_strike && !B.strikeCame) {
+          B.strikeCame = true;
+          sfx('boom'); B.shake = 16;
+          const d = Math.round(f.maxHp * 0.12); f.hp = Math.max(1, f.hp - d); f.stun = 1; f.flash = 20; popup(f, d, '#ffe14a');
+          B.foes.forEach(o => { if (o !== f && o.hp > 0) { o.hp = 0; } });
+          await talk(['A bowling ball comes screaming up the trail and takes KASK off her feet!', ['STRIKE', 'You really thought I was going to let you finish this without me?'], ['STRIKE', 'The alley crew cleared the backup. We are square now, Puf. Go get her.'], `KASK took ${d} and is dazed!`]);
+          G.flags.strikeReturned = true;
+        }
       }
     }
     const choice = await chooseAll();
@@ -502,6 +550,10 @@ async function battle(keys, opts) {
       else { if (o.f.hp <= 0 || !living().length) continue; await foeTurn(o.f); }
       if (!livingFoes().length) return await winBattle();
       if (!living().length) return await lose();
+      if (B.hot >= 50 && B.hot < 100 && !B.duoAnn && living().length && duoUnlocked() && activeIds().some(id => duosFor(id).length)) {
+        B.duoAnn = true;
+        await say('The HOTBOX is half full! DUO MOVES are ready under SMOKE.');
+      }
       if (B.hot >= 100 && !B.hotAnn && living().length) {
         B.hotAnn = true;
         const u = ULTS.filter(k => G.inv[SKILLS[k].ult] > 0).map(k => SKILLS[k].full);
@@ -574,10 +626,10 @@ async function chooseFor(m) {
     if (i === 1) {
       if (m.dry) { await say(`${m.msg}'s mouth is too dry to smoke. (COTTONMOUTH)`); continue; }
       const list = skillsOf(m.id, true);
-      const j = await menu(list.map(s => s.name), { costs: list.map(s => s.ult ? 'x' + G.inv[s.ult] : s.hot ? 'MAX' : String(s.cost)) });
+      const j = await menu(list.map(s => s.name), { costs: list.map(s => s.duo ? 'DUO' : s.ult ? 'x' + G.inv[s.ult] : s.hot ? 'MAX' : String(s.cost)) });
       if (j < 0) continue;
       const s = list[j];
-      if (!s.hot && G.members[m.id].haze < s.cost) { await say('Not enough HAZE. An ENERGY DRINK helps.'); continue; }
+      if (!s.hot && !s.duo && G.members[m.id].haze < s.cost) { await say('Not enough HAZE. An ENERGY DRINK helps.'); continue; }
       if (s.fx === 'flee') { if (B.boss) { await say("Can't outrun this one."); continue; } return { t: 'run', sure: true, cost: s.cost }; }
       if (s.tgt === 'enemy') { const t = await chooseFoe(); if (t < 0) continue; return { t: 'skill', s, target: t }; }
       if (s.tgt === 'ally' || s.tgt === 'ko') { const a = await chooseAlly(s.tgt === 'ko'); if (a < 0) continue; return { t: 'skill', s, ally: a }; }
@@ -689,6 +741,7 @@ async function doAction(m, act) {
     return;
   }
   const s = act.s;
+  if (s.duo) return doDuo(m, act);
   if (s.anim) return doUlt(m, act);
   if (s.hot) { if (B.hot < 100) { await say('The HOTBOX is not full.'); return; } B.hot = 0; B.hotAnn = false; }
   else { if (cur.haze < s.cost) { await say(`${m.msg} is out of HAZE.`); return; } cur.haze -= s.cost; }
@@ -734,6 +787,45 @@ async function doAction(m, act) {
     t.ko = false; G.members[t.id].chill = Math.round(stats(t.id).maxChill * s.pct); sfx('heal');
     await say(`${head} ${t.msg} is back up!`);
   }
+}
+async function doDuo(m, act) {
+  const s = act.s;
+  const partner = B.party.find(x => x.id === s.pair.find(p => p !== m.id));
+  if (!partner || partner.ko) { await say(`${s.name} needs both of them standing.`); return; }
+  if (B.hot < 50) { await say('The HOTBOX needs to be at least half full for a DUO MOVE.'); return; }
+  B.hot -= 50; B.hotAnn = false; B.duoAnn = false;
+  sfx('sting'); B.shake = 10;
+  ui.banner2 = { a: 1, text: s.name };
+  tween(ui.banner2, { a: 0 }, 70);
+  await Promise.all([lungeActor(m), lungeActor(partner)]);
+  if (s.tgt === 'all' || s.tgt === 'enemy') {
+    let fs = livingFoes();
+    if (s.tgt === 'enemy') { let f = B.foes[act.target]; if (!f || f.hp <= 0) f = fs[0]; fs = [f]; }
+    B.atkMul = await qte('atk');
+    await shootAt(fs, s.col, true, m);
+    await flash(1);
+    const out = fs.map(f => {
+      let t = dmgFoe(m, f, s.power, null);
+      if (f.hp > 0 && s.stun && Math.random() < s.stun) { f.stun = 1; t += ` ${f.name} is dazed!`; }
+      if (f.hp > 0 && s.jam) { f.stun = Math.max(f.stun, f.boss ? 0 : 1); if (!f.boss) t += ` ${f.name} is jammed!`; }
+      if (f.hp > 0 && s.burn) { f.burn = s.burn; t += ` ${f.name} is burning!`; }
+      return t;
+    });
+    B.atkMul = 1;
+    if (s.steal) { const id = pick(['brownie', 'mint', 'gummies', 'bomb', 'tea']); G.inv[id] = (G.inv[id] || 0) + 1; out.push(`Swiped a ${ITEMS[id].name}!`); }
+    await say(s.text + ' ' + out.join(' '));
+    return;
+  }
+  sfx('heal');
+  for (let k = 0; k < 18; k++) puff(rnd(200, 316), rnd(60, 130), rnd(-0.2, 0.2), rnd(-0.4, -0.1), rnd(5, 9), '#ffe0b0', 60);
+  const notes = [];
+  if (s.revive) B.party.forEach(t => { if (t.ko) { t.ko = false; G.members[t.id].chill = Math.round(stats(t.id).maxChill * s.revive); notes.push(`${t.msg} is back up!`); } });
+  if (s.heal) { living().forEach(t => { const st = stats(t.id), c = G.members[t.id]; c.chill = Math.min(st.maxChill, c.chill + Math.round(st.maxChill * s.heal)); }); notes.push('The crew recovers CHILL.'); }
+  if (s.cure) { living().forEach(t => { t.par = 0; t.dry = 0; }); notes.push('Statuses cleared.'); }
+  if (s.regen) { B.regen = 3; notes.push('Healing for 3 turns.'); }
+  if (s.guard) { B.guardUp = 3; notes.push('GUARD up for 3 turns.'); }
+  if (s.screen) { B.screen = 3; notes.push('Smoke screen for 3 turns.'); }
+  await say(s.text + ' ' + notes.join(' '));
 }
 function randMember() { const l = living(); return l.length ? pick(l) : null; }
 async function hitOne(e, pw, verb) { const t = randMember(); if (!t) return; await brace(e); await lungeFoe(e); const s = hurt(e, t, pw); B.defMul = 1; await say(`${e.name} ${verb}! ` + s); }
@@ -807,7 +899,16 @@ const AI = {
     const n = e.phase2 && Math.random() < 0.6 ? 2 : 1;
     for (let k = 0; k < n; k++) {
       if (!living().length) return;
-      if (e.tele && B.turn > e.teleTurn) { e.tele = false; await hitOne(e, 2.1, 'executes the TAKEDOWN'); continue; }
+      if (e.tele && B.turn > e.teleTurn) {
+        e.tele = false;
+        if (G.flags.forgave && G.party.includes('strike') && !B.strikeSaved) {
+          B.strikeSaved = true; G.flags.strikeSaved = true;
+          await lungeFoe(e); sfx('hit'); B.shake = 12; B.hot = Math.min(100, B.hot + 40);
+          await talk(['KASK executes the TAKEDOWN... and STRIKE dives in front of it!', ['STRIKE', 'Told you I would make it right, Puf.'], 'Strike shakes it off. The crew is fired up. HOTBOX +40!']);
+          continue;
+        }
+        await hitOne(e, 2.1, 'executes the TAKEDOWN'); continue;
+      }
       if (!e.tele && B.turn % 4 === 3) { e.tele = true; e.teleTurn = B.turn; await say('KASK gives the ARREST ORDER. Something big is coming next turn...'); continue; }
       if (B.turn % 5 === 0 && adds(e) < 1) { summon('riot'); await say('KASK calls in a RIOT COP!'); continue; }
       if (e.hp < e.maxHp * 0.35 && !e.healed) { e.healed = true; e.hp = Math.min(e.maxHp, e.hp + 200); await say('KASK steadies herself. +200.'); continue; }
@@ -839,6 +940,13 @@ async function winBattle() {
   G.cash += cash;
   await say(B.boss ? `${B.foes[0].name} is beaten! Got ${xp} XP and $${cash}.` : `The Task Force retreats! Got ${xp} XP and $${cash}.`);
   if (!B.boss && Math.random() < 0.3) { const id = pick(['chips', 'drink', 'chips', 'burrito', 'drops']); G.inv[id] = (G.inv[id] || 0) + 1; await say('They dropped some ' + ITEMS[id].name + '!'); }
+  if (CH.npc && CH.npc.job && G.flags[jobKey()] === 'on') {
+    const n = B.foes.filter(f => f.key === CH.npc.job.foe).length;
+    if (n) {
+      G.kills[jobKey()] = (G.kills[jobKey()] || 0) + n;
+      if (G.kills[jobKey()] >= CH.npc.job.n && !G.flags[jobKey() + 'told']) { G.flags[jobKey() + 'told'] = true; await say(`SIDE JOB ${CH.npc.job.title} is done! Go see ${CH.npc.name}.`); }
+    }
+  }
   if (xp) await gainXp(xp);
   const wasBoss = B.boss;
   await endBattle();
@@ -1122,6 +1230,8 @@ function drawUI() {
   }
   drawHeat();
   drawQte();
+  const b2 = ui.banner2;
+  if (b2 && b2.a > 0 && state === 'battle') alpha(Math.min(1, b2.a * 2), () => { R(0, 92, W, 22, '#0b0616'); R(0, 93, W, 20, '#ff5fae'); R(0, 95, W, 16, '#2a0a3a'); otxt('DUO MOVE: ' + b2.text, W / 2, 99, '#ffe14a', 8, 'center'); });
   drawCaption();
   if (ui.flash) R(0, 0, W, H, '#ffffff');
 }
