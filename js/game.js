@@ -14,12 +14,20 @@ function stats(id) {
   return { maxChill: b[0] + g[0] * L, maxHaze: b[1] + g[1] * L + G.bonus * 2, hit: b[2] + g[2] * L + (K.grinder ? 2 : 0), guard: b[3] + g[3] * L, spd: b[4] + g[4] * L, luck: b[5] + g[5] * L + G.bonus + (K.lighter ? 3 : 0) };
 }
 function activeIds() { return G.party.slice(0, 3); }
+const duoUnlocked = () => !!(G.flags.duo || G.ch >= 5);
+function duosFor(id) {
+  if (!duoUnlocked() || !B || B.hot < 50) return [];
+  const up = B.party.filter(m => !m.ko).map(m => m.id);
+  return Object.keys(DUOS).filter(k => { const p = DUOS[k].pair; return p.includes(id) && p.every(x => up.includes(x)); })
+    .map(k => Object.assign({ id: k, duo: true, cost: 0 }, DUOS[k], { name: DUOS[k].name }));
+}
 function skillsOf(id, inBattle) {
   const list = CREW[id].skills.filter(([k, lv, flag]) => G.lv >= lv && (!flag || G.flags[flag])).map(([k]) => Object.assign({ id: k }, SKILLS[k]));
   if (inBattle && B && B.hot >= 100) {
     if (id === 'puf') list.push(Object.assign({ id: 'dragon' }, SKILLS.dragon));
     ULTS.forEach(k => { if (G.inv[SKILLS[k].ult] > 0) list.push(Object.assign({ id: k }, SKILLS[k])); });
   }
+  if (inBattle && B) list.push(...duosFor(id));
   return list;
 }
 async function join(id, text) {
@@ -40,7 +48,7 @@ function buildMap(n) {
   placeStorefront(n, m);
   return m;
 }
-function loadChapter(n) { G.ch = n; CH = CHAPTERS[n]; setTheme(n); map = buildMap(n); inShop = null; }
+function loadChapter(n) { if (G.ch !== n) G.heat = 0; G.ch = n; CH = CHAPTERS[n]; setTheme(n); map = buildMap(n); inShop = null; }
 function resetTrail() { trail = []; for (let i = 0; i < 60; i++) trail.push({ x: pl.tx * 16, y: pl.ty * 16, dir: pl.dir }); }
 function npcs() {
   if (inShop) return SHOP_NPCS.slice();
@@ -70,7 +78,7 @@ function applyState(data) {
 
 // ================= UI primitives =================
 let state = 'boot', tick = 0, busy = false, B = null;
-const ui = { text: null, menu: null, panel: null, flash: 0, target: null, caption: null, banner: null };
+const ui = { qte: null, text: null, menu: null, panel: null, flash: 0, target: null, caption: null, banner: null };
 const timers = [], puffs = [], popups = [], sparks = [];
 const wait = f => new Promise(res => timers.push({ f, res }));
 const NAME_LOOK = { PUFINTON: 'puf', MANGO: 'mango', KENNY: 'kenny', CRANE: 'crane', DOT: 'dot', LURLEEN: 'lurleen', HOLLIS: 'hollis', JEAN: 'jean', EARL: 'earl', MARLOWE: 'marlowe', WREN: 'wren', MOSS: 'moss', STRIKE: 'strike', DEE: 'dee', VOSS: 'voss', POPS: 'pops', JUNE: 'june', ROSA: 'rosa', KASK: 'kask', NEWS: 'anchor' };
@@ -129,6 +137,64 @@ function menu(items, o = {}) {
     };
   });
 }
+// ================= timed hits =================
+// A bar sweeps left to right. Press A in the green to hit harder (or, when an enemy attacks, to brace and take less).
+function qte(kind, label) {
+  if (TEST || !G || G.flags.noTimed || !B) return Promise.resolve(1);
+  const def = kind === 'def';
+  const q = { kind, label: label || (def ? 'BRACE! PRESS A' : 'TIMED HIT! PRESS A'), t: 0, dur: def ? 36 : 44, lo: def ? 0.72 : 0.68, hi: def ? 0.9 : 0.88, done: false };
+  ui.qte = q;
+  return new Promise(res => {
+    q.finish = pressed => {
+      if (q.done) return;
+      q.done = true; waiter = null;
+      const pos = q.t / q.dur, mid = (q.lo + q.hi) / 2;
+      let mul = 1;
+      if (pressed && pos >= q.lo && pos <= q.hi) {
+        const perfect = Math.abs(pos - mid) < 0.035;
+        if (def) { mul = perfect ? 0.3 : 0.5; q.result = perfect ? 'PERFECT BLOCK!' : 'BLOCKED!'; q.col = '#36d6c3'; }
+        else { mul = perfect ? 1.4 : 1.2; q.result = perfect ? 'PERFECT!' : 'NICE!'; q.col = perfect ? '#ffe14a' : '#7affc0'; if (perfect) B.hot = Math.min(100, B.hot + 6); }
+        sfx(perfect ? 'crit' : 'ok');
+      } else { q.result = pressed ? (pos < q.lo ? 'TOO EARLY' : 'TOO LATE') : 'MISSED IT'; q.col = '#a8a0c8'; }
+      q.mark = pos;
+      wait(16).then(() => { if (ui.qte === q) ui.qte = null; });
+      res(mul);
+    };
+    waiter = b => { if (b === 'a') q.finish(true); };
+  });
+}
+function drawQte() {
+  const q = ui.qte; if (!q || state !== 'battle') return;
+  const x = 96, y = 54, w = 128;
+  win(56, y - 5, 208, 32, q.kind === 'def' ? ['#1a3a4a', '#0a1a2a'] : ['#2a1a5a', '#140c30']);
+  stxt(q.done ? q.result : q.label, x + w / 2, y, q.done ? q.col : '#ffe14a', 8, 'center');
+  R(x, y + 12, w, 8, OUT); R(x + 1, y + 13, w - 2, 6, '#2a1a3a');
+  R(x + 1 + Math.round(q.lo * (w - 2)), y + 13, Math.round((q.hi - q.lo) * (w - 2)), 6, q.kind === 'def' ? '#36d6c3' : '#7affc0');
+  const mx = (q.lo + q.hi) / 2; R(x + 1 + Math.round(mx * (w - 2)), y + 13, 1, 6, '#ffffff');
+  const pos = q.done ? q.mark : q.t / q.dur;
+  R(x + Math.round(pos * (w - 2)), y + 10, 3, 12, OUT); R(x + 1 + Math.round(pos * (w - 2)), y + 11, 1, 10, q.done ? q.col : '#ff5fae');
+}
+async function brace(e) { B.defMul = await qte('def', e.name + '! BRACE (A)'); }
+// ================= heat =================
+// Every fight in a state raises HEAT. More heat, more patrols, tougher squads, more cash. A session at the smoke spot cools it off.
+const heatOf = () => (G && G.heat) || 0;
+async function addHeat(n) {
+  const before = heatOf(); G.heat = clamp(before + n, 0, 100);
+  if (before < 50 && G.heat >= 50) await say('UNKNOWN: Scanners are lighting up with your name. Lay low at the smoke spot to cool off.', 'BURNER');
+  if (before < 80 && G.heat >= 80) await say('UNKNOWN: You are WANTED in ' + CH.state + '. Bigger squads, but they carry more cash.', 'BURNER');
+}
+function drawHeat() {
+  if (state !== 'world' || inShop || !G || (ui.banner && ui.banner.a > 0)) return;
+  const h = heatOf(), wanted = h >= 80;
+  if (h <= 0 && !G.flags.heatSeen) return;
+  G.flags.heatSeen = true;
+  const x = 4, y = 4;
+  win(x, y, 100, 20, wanted && (tick >> 4) % 2 ? ['#6a1020', '#2a0610'] : ['#2a1a5a', '#140c30']);
+  stxt(wanted ? 'WANTED' : 'HEAT', x + 6, y + 6, wanted ? '#ff5a5a' : '#ffe14a');
+  const bx = x + (wanted ? 58 : 42), bw = 100 - (bx - x) - 6;
+  R(bx, y + 7, bw, 6, OUT); R(bx + 1, y + 8, bw - 2, 4, '#2a1a3a');
+  R(bx + 1, y + 8, Math.round((bw - 2) * h / 100), 4, h >= 80 ? '#ff3a4a' : h >= 50 ? '#ff8a3a' : '#ffe14a');
+}
 function waitAB() { return new Promise(res => { waiter = b => { if (b === 'a' || b === 'b') { waiter = null; sfx('blip'); res(); } }; }); }
 async function flash(times = 3) { for (let i = 0; i < times; i++) { ui.flash = 1; await wait(4); ui.flash = 0; await wait(4); } }
 function win(x, y, w, h, tint) {
@@ -176,11 +242,12 @@ async function session() {
   for (let k = 0; k < 18; k++) { puff(rnd(80, 240), rnd(70, 120), rnd(-0.2, 0.2), rnd(-0.6, -0.3), rnd(4, 9), '#e8e0f0', 80); await wait(3); }
   await wait(40);
   G.party.forEach(id => { const st = stats(id); G.members[id].chill = st.maxChill; G.members[id].haze = st.maxHaze; });
+  const cooled = heatOf() > 0; G.heat = 0;
   const ok = save();
   const others = G.party.filter(id => id !== 'puf');
   const flavor = others.length ? SESSION_LINES[pick(others)] + ' ' : '';
   sfx('heal'); ui.warm = 0;
-  await say(flavor + 'Everyone is restored.' + (ok ? ' Spot saved.' : ' (This browser blocked saving.)'));
+  await say(flavor + 'Everyone is restored.' + (cooled ? ' You laid low, and the HEAT is gone.' : '') + (ok ? ' Spot saved.' : ' (This browser blocked saving.)'));
 }
 async function shop() {
   const ids = CH.shop;
@@ -212,10 +279,38 @@ async function npcTalk() {
     G.flags[k] = true;
     await talk(N.first);
     if (N.gift) { G.inv[N.gift[0]] = (G.inv[N.gift[0]] || 0) + N.gift[1]; sfx('ok'); await say('Got ' + N.gift[1] + ' ' + ITEMS[N.gift[0]].name + '.'); }
+    if (N.job) await offerJob(N);
+  } else if (N.job && await jobTalk(N)) {
+    // handled by the job
   } else {
     G.flags.nt = (G.flags.nt || 0) + 1;
     await say(N.lines[G.flags.nt % N.lines.length], N.name);
   }
+}
+// ---- side jobs: knock out a number of one foe type for an NPC ----
+const jobKey = () => 'job' + G.ch;
+async function offerJob(N) {
+  await talk(N.job.ask);
+  G.flags[jobKey()] = 'on'; G.kills = G.kills || {}; G.kills[jobKey()] = 0;
+  sfx('ok'); await say(`SIDE JOB: ${N.job.title}. Beat ${N.job.n} ${FOES[N.job.foe].name}S. Check TEXTS on the burner for progress.`);
+}
+async function jobTalk(N) {
+  const st = G.flags[jobKey()], have = (G.kills && G.kills[jobKey()]) || 0;
+  if (!st) { await offerJob(N); return true; }
+  if (st === 'paid') return false;
+  if (have < N.job.n) { await say(`${have} of ${N.job.n} ${FOES[N.job.foe].name}S so far. Keep at it!`, N.name); return true; }
+  await talk(N.job.done);
+  const r = N.job.reward, got = [];
+  for (const k in r.inv || {}) { G.inv[k] = (G.inv[k] || 0) + r.inv[k]; got.push(r.inv[k] + ' ' + ITEMS[k].name); }
+  if (r.cash) { G.cash += r.cash; got.push('$' + r.cash); }
+  G.flags[jobKey()] = 'paid'; sfx('level');
+  await say('SIDE JOB DONE! Got ' + got.join(', ') + '.');
+  return true;
+}
+function jobLine() {
+  const N = CH.npc; if (!N || !N.job || G.flags[jobKey()] !== 'on') return '';
+  const have = Math.min(N.job.n, (G.kills && G.kills[jobKey()]) || 0);
+  return ` SIDE JOB ${N.job.title}: ${have}/${N.job.n} ${FOES[N.job.foe].name}S` + (have >= N.job.n ? `. Go see ${N.name}!` : '.');
 }
 async function bossTalk() {
   const Bo = CH.boss;
@@ -236,14 +331,18 @@ async function ending() {
   await endingScene();
   const rare = [1, 2, 3, 4, 5, 6, 7].filter(n => G.flags['rare' + n]).length;
   await card('At dawn the crew walks across the Colorado line. Nobody stops them.\n\nThe snow is quiet. Somebody starts laughing, and then everybody is.', 'THE LINE');
-  if (G.flags.forgave) await card('Strike crosses last, carrying everyone\'s bags. He says it is the least he can do. Nobody argues.');
+  if (G.flags.forgave && G.flags.strikeSaved) await card('Strike crosses last, carrying everyone\'s bags and a bruise shaped like a Task Force baton. He says it is the least he can do. Nobody argues. Nobody calls him a snitch ever again.');
+  else if (G.flags.forgave) await card('Strike crosses last, carrying everyone\'s bags. He says it is the least he can do. Nobody argues.');
+  else if (G.flags.strikeReturned) await card('Strike walks the crew to the Line, shakes Puf\'s hand, and drives back to Oklahoma with the alley crew. He leaves the back room unlocked. Always.');
   else await card('Back in Oklahoma, Strike reopens the alley. He leaves the back room unlocked. Always.');
+  if (G.flags.kaskReveal) await card('Commander Kask files her report: SUBJECTS NOT LOCATED. Then she turns off a phone with a 719 number and drops it in the snow.');
   await card('Dot drives tourists through the mountains in a borrowed truck. Jean opens a gumbo spot in Denver with a line around the block.\n\nWren rebuilds the network for the next person who has to run.');
   await card('Pops grows something legal for the first time in fifty years and complains that it feels wrong.\n\nMango, Kenny, Lurleen, Earl, Moss, Dee, June and Rosa all get a postcard.');
   await card('And Pufinton sits on a porch in the mountains, takes a slow hit, and for the first time since 12/11 he is not looking over his shoulder.');
+  if (rare === 7) { G.flags.trueEnd = true; await fadeTo(1, 30); await seedsScene(); }
   await fadeTo(1, 30);
   await creditsRoll();
-  await card(`You found ${rare} of 7 rare strains.\nParty LV ${G.lv}.\n\nThanks for playing.`, 'THE END');
+  await card(`You found ${rare} of 7 rare strains.\nParty LV ${G.lv}.\n\n` + (rare === 7 ? 'TRUE ENDING: THE SEVEN SEEDS.\n\nThanks for playing.' : 'Find all 7 rare strains for the true ending.\n\nThanks for playing.'), 'THE END');
   await title();
 }
 async function interact() {
@@ -273,9 +372,12 @@ async function onStep() {
   if (t === 'E' && G.flags['beat' + G.ch] && G.ch < 7) { await fadeTo(1, 30); await enterChapter(G.ch + 1); return; }
   if (t === 'w') {
     if (G.safe > 0) { G.safe--; return; }
-    if (Math.random() < 0.11) {
-      const n = Math.min(CH.group, 1 + (Math.random() < 0.5 ? 1 : 0) + (Math.random() < 0.3 ? 1 : 0));
+    const h = heatOf();
+    if (Math.random() < 0.08 + h * 0.0009) {
+      const cap = Math.min(3, CH.group + (h >= 50 ? 1 : 0));
+      const n = Math.min(cap, 1 + (Math.random() < 0.5 ? 1 : 0) + (Math.random() < 0.3 ? 1 : 0) + (h >= 50 && Math.random() < 0.4 ? 1 : 0));
       const keys = []; for (let i = 0; i < n; i++) keys.push(pick(CH.pool));
+      if (h >= 80 && keys.length < 3 && Math.random() < 0.4) keys.push(G.ch >= 3 ? pick(['agent', 'riot']) : 'trooper');
       await battle(keys, {});
     }
   }
@@ -334,9 +436,10 @@ function statLines(id) {
 async function phone() {
   sfx('ok');
   while (true) {
-    ui.panel = { x: 8, y: 8, w: 120, h: 52, lines: ['BURNER PHONE', '$' + G.cash, 'LV ' + G.lv + '  ' + CH.state], head: true };
+    ui.panel = { x: 8, y: 8, w: 144, h: 52, lines: ['BURNER PHONE', '$' + G.cash + '  HEAT ' + heatOf(), 'LV ' + G.lv + '  ' + CH.state], head: true };
     const items = ['CREW', 'STASH', 'CRAFT', 'TEXTS'];
     if (G.party.length > 3) items.push('ORDER');
+    items.push(G.flags.noTimed ? 'TIMED: OFF' : 'TIMED: ON');
     items.push('CLOSE');
     const i = await menu(items, { x: 204, y: 8, w: 108 });
     ui.panel = null;
@@ -350,7 +453,8 @@ async function phone() {
       await waitAB(); ui.panel = null;
     } else if (pickd === 'STASH') await stashField();
     else if (pickd === 'CRAFT') await craftMenu();
-    else if (pickd === 'TEXTS') await say(objective(), 'TEXTS');
+    else if (pickd === 'TEXTS') await say(objective() + jobLine(), 'TEXTS');
+    else if (pickd && pickd.startsWith('TIMED')) { G.flags.noTimed = !G.flags.noTimed; await say(G.flags.noTimed ? 'Timed hits are OFF. Attacks and hits land at normal strength.' : 'Timed hits are ON. Press A in the green for bonus damage and blocks.'); }
     else if (pickd === 'ORDER') {
       const rest = G.party.filter(id => id !== 'puf');
       await say('Pick who fights next to Pufinton.', null, true);
@@ -394,16 +498,20 @@ function foeLayout(i) {
 function partyPos(i) { return { x: 222 + i * 26, y: 52 + i * 12 }; }
 async function battle(keys, opts) {
   const lvMin = CH.lv[0], lvMax = CH.lv[1];
-  const foes = keys.map(k => makeFoe(k, ri(lvMin, lvMax)));
+  const foes = keys.map(k => makeFoe(k, ri(lvMin, lvMax) + (!opts.boss && heatOf() >= 80 ? 1 : 0)));
   sfx('encounter');
   await flash();
   ui.panel = null;
-  B = { foes, party: activeIds().map(makeActor), hot: 0, hotAnn: false, screen: 0, regen: 0, guardUp: 0, wall: 0, turn: 0, boss: !!opts.boss, shake: 0, chooser: -1, intro: 0 };
+  B = { atkMul: 1, defMul: 1, foes, party: activeIds().map(makeActor), hot: 0, hotAnn: false, screen: 0, regen: 0, guardUp: 0, wall: 0, turn: 0, boss: !!opts.boss, shake: 0, chooser: -1, intro: 0 };
   state = 'battle'; setSong(opts.boss ? 'boss' : 'battle', TRANS[G.ch]);
   tween(B, { intro: 1 }, 30);
   await wait(30);
   if (opts.boss) await say(foes[0].name + ' wants a fight!');
   else await say(foes.length === 1 ? 'A ' + foes[0].name + ' jumps out!' : foes.map(f => f.name).join(', ') + ' jump out!');
+  if (!TEST && !G.flags.qteTip) {
+    G.flags.qteTip = true;
+    await say('TIMED HITS! When the bar pops up, press A as the marker crosses the green. Attacking: hit harder. Getting hit: brace and take less. Nail the white line for a PERFECT.');
+  }
   while (true) {
     B.turn++;
     for (const f of livingFoes()) {
@@ -414,14 +522,22 @@ async function battle(keys, opts) {
       if (f.key === 'kask' && !f.phase2 && f.hp <= f.maxHp / 2) {
         f.phase2 = true;
         await talk([['KASK', 'Enough. No more warnings.'], 'KASK is moving a lot faster now!']);
+        if (G.flags.left_strike && !B.strikeCame) {
+          B.strikeCame = true;
+          sfx('boom'); B.shake = 16;
+          const d = Math.round(f.maxHp * 0.12); f.hp = Math.max(1, f.hp - d); f.stun = 1; f.flash = 20; popup(f, d, '#ffe14a');
+          B.foes.forEach(o => { if (o !== f && o.hp > 0) { o.hp = 0; } });
+          await talk(['A bowling ball comes screaming up the trail and takes KASK off her feet!', ['STRIKE', 'You really thought I was going to let you finish this without me?'], ['STRIKE', 'The alley crew cleared the backup. We are square now, Puf. Go get her.'], `KASK took ${d} and is dazed!`]);
+          G.flags.strikeReturned = true;
+        }
       }
     }
     const choice = await chooseAll();
     if (choice.run) {
-      if (choice.sure) { G.members[choice.by.id].haze -= choice.cost; await say('DOT floors it! The crew peels out of there.'); await endBattle(); return 'ran'; }
+      if (choice.sure) { G.members[choice.by.id].haze -= choice.cost; await say('DOT floors it! The crew peels out of there.'); await endBattle(); await addHeat(4); return 'ran'; }
       const avg = living().reduce((a, m) => a + stats(m.id).spd, 0) / Math.max(1, living().length);
       const top = Math.max(...livingFoes().map(f => f.spd));
-      if (Math.random() < clamp(0.5 + 0.05 * (avg - top), 0.2, 0.9)) { await say('The crew slips away!'); await endBattle(); return 'ran'; }
+      if (Math.random() < clamp(0.5 + 0.05 * (avg - top), 0.2, 0.9)) { await say('The crew slips away!'); await endBattle(); await addHeat(4); return 'ran'; }
       await say("Couldn't get away!");
       choice.acts = [];
     }
@@ -434,6 +550,10 @@ async function battle(keys, opts) {
       else { if (o.f.hp <= 0 || !living().length) continue; await foeTurn(o.f); }
       if (!livingFoes().length) return await winBattle();
       if (!living().length) return await lose();
+      if (B.hot >= 50 && B.hot < 100 && !B.duoAnn && living().length && duoUnlocked() && activeIds().some(id => duosFor(id).length)) {
+        B.duoAnn = true;
+        await say('The HOTBOX is half full! DUO MOVES are ready under SMOKE.');
+      }
       if (B.hot >= 100 && !B.hotAnn && living().length) {
         B.hotAnn = true;
         const u = ULTS.filter(k => G.inv[SKILLS[k].ult] > 0).map(k => SKILLS[k].full);
@@ -506,10 +626,10 @@ async function chooseFor(m) {
     if (i === 1) {
       if (m.dry) { await say(`${m.msg}'s mouth is too dry to smoke. (COTTONMOUTH)`); continue; }
       const list = skillsOf(m.id, true);
-      const j = await menu(list.map(s => s.name), { costs: list.map(s => s.ult ? 'x' + G.inv[s.ult] : s.hot ? 'MAX' : String(s.cost)) });
+      const j = await menu(list.map(s => s.name), { costs: list.map(s => s.duo ? 'DUO' : s.ult ? 'x' + G.inv[s.ult] : s.hot ? 'MAX' : String(s.cost)) });
       if (j < 0) continue;
       const s = list[j];
-      if (!s.hot && G.members[m.id].haze < s.cost) { await say('Not enough HAZE. An ENERGY DRINK helps.'); continue; }
+      if (!s.hot && !s.duo && G.members[m.id].haze < s.cost) { await say('Not enough HAZE. An ENERGY DRINK helps.'); continue; }
       if (s.fx === 'flee') { if (B.boss) { await say("Can't outrun this one."); continue; } return { t: 'run', sure: true, cost: s.cost }; }
       if (s.tgt === 'enemy') { const t = await chooseFoe(); if (t < 0) continue; return { t: 'skill', s, target: t }; }
       if (s.tgt === 'ally' || s.tgt === 'ko') { const a = await chooseAlly(s.tgt === 'ko'); if (a < 0) continue; return { t: 'skill', s, ally: a }; }
@@ -543,6 +663,7 @@ function dmgFoe(m, f, power, strain) {
   const ml = strain ? mult(strain, f.strain) : 1.5;
   let pw = power, pre = '';
   if (m.pass) { pw *= 2; m.pass = false; pre = 'Double! '; }
+  pw *= B.atkMul || 1;
   const r = calc(st.hit, pw, f.guard * (B.wall > 0 ? 1.6 : 1), ml, st.luck);
   f.hp = Math.max(0, f.hp - r.d); f.flash = 20; B.shake = r.crit ? 14 : 8; sfx(r.crit ? 'crit' : 'hit'); popup(f, r.d, r.crit ? '#ffe14a' : ml > 1 ? '#7affc0' : '#fff');
   const L = foeLayout(B.foes.indexOf(f)); spark(L.cx, L.mid, ml > 1 ? '#7affc0' : '#ffffff');
@@ -554,7 +675,7 @@ function dmgFoe(m, f, power, strain) {
 function hurt(e, m, power) {
   if (B.screen > 0 && Math.random() < 0.5) return `The smoke hides ${m.msg}. Missed!`;
   const st = stats(m.id), cur = G.members[m.id];
-  const r = calc(e.hit, power, st.guard * (B.guardUp > 0 ? 1.5 : 1), 1, 3);
+  const r = calc(e.hit, power * (B.defMul || 1), st.guard * (B.guardUp > 0 ? 1.5 : 1), 1, 3);
   cur.chill = Math.max(0, cur.chill - r.d); m.flash = 20; B.shake = 10; sfx('hurt'); popupParty(m, r.d);
   B.hot = Math.min(100, B.hot + 8);
   let s = (r.crit ? 'Ouch! ' : '') + `${m.msg} lost ${r.d}.`;
@@ -579,11 +700,13 @@ async function shootAt(targets, c, big, from) {
   await wait(big ? 20 : 14);
 }
 async function doAction(m, act) {
+  B.atkMul = 1;
   if (m.par > 0 && Math.random() < 0.35) { await say(`${m.msg} is too paranoid to move!`); return; }
   const cur = G.members[m.id];
   if (act.t === 'fight') {
     const w = CREW[m.id].weapon, head = `${m.msg} ${w.verb}`;
     let out = [];
+    B.atkMul = await qte('atk');
     await lungeActor(m);
     if (w.kind === 'all') { const fs = livingFoes(); await shootAt(fs, 2, false, m); out = fs.map(f => dmgFoe(m, f, w.power, w.strain)); }
     else if (w.kind === 'multi') {
@@ -595,6 +718,7 @@ async function doAction(m, act) {
       out.push(dmgFoe(m, f, w.power, w.strain));
       if (w.kind === 'double' && f.hp > 0) { await wait(8); out.push(dmgFoe(m, f, w.power, w.strain)); }
     }
+    B.atkMul = 1;
     await say(head + ' ' + out.filter(Boolean).join(' '));
     return;
   }
@@ -617,10 +741,12 @@ async function doAction(m, act) {
     return;
   }
   const s = act.s;
+  if (s.duo) return doDuo(m, act);
   if (s.anim) return doUlt(m, act);
   if (s.hot) { if (B.hot < 100) { await say('The HOTBOX is not full.'); return; } B.hot = 0; B.hotAnn = false; }
   else { if (cur.haze < s.cost) { await say(`${m.msg} is out of HAZE.`); return; } cur.haze -= s.cost; }
   const head = `${m.msg} ${s.text}`;
+  B.atkMul = s.power && !s.hot ? await qte('atk') : 1;
   await lungeActor(m);
   if (s.tgt === 'enemy') {
     let f = B.foes[act.target]; if (!f || f.hp <= 0) f = livingFoes()[0];
@@ -662,9 +788,48 @@ async function doAction(m, act) {
     await say(`${head} ${t.msg} is back up!`);
   }
 }
+async function doDuo(m, act) {
+  const s = act.s;
+  const partner = B.party.find(x => x.id === s.pair.find(p => p !== m.id));
+  if (!partner || partner.ko) { await say(`${s.name} needs both of them standing.`); return; }
+  if (B.hot < 50) { await say('The HOTBOX needs to be at least half full for a DUO MOVE.'); return; }
+  B.hot -= 50; B.hotAnn = false; B.duoAnn = false;
+  sfx('sting'); B.shake = 10;
+  ui.banner2 = { a: 1, text: s.name };
+  tween(ui.banner2, { a: 0 }, 70);
+  await Promise.all([lungeActor(m), lungeActor(partner)]);
+  if (s.tgt === 'all' || s.tgt === 'enemy') {
+    let fs = livingFoes();
+    if (s.tgt === 'enemy') { let f = B.foes[act.target]; if (!f || f.hp <= 0) f = fs[0]; fs = [f]; }
+    B.atkMul = await qte('atk');
+    await shootAt(fs, s.col, true, m);
+    await flash(1);
+    const out = fs.map(f => {
+      let t = dmgFoe(m, f, s.power, null);
+      if (f.hp > 0 && s.stun && Math.random() < s.stun) { f.stun = 1; t += ` ${f.name} is dazed!`; }
+      if (f.hp > 0 && s.jam) { f.stun = Math.max(f.stun, f.boss ? 0 : 1); if (!f.boss) t += ` ${f.name} is jammed!`; }
+      if (f.hp > 0 && s.burn) { f.burn = s.burn; t += ` ${f.name} is burning!`; }
+      return t;
+    });
+    B.atkMul = 1;
+    if (s.steal) { const id = pick(['brownie', 'mint', 'gummies', 'bomb', 'tea']); G.inv[id] = (G.inv[id] || 0) + 1; out.push(`Swiped a ${ITEMS[id].name}!`); }
+    await say(s.text + ' ' + out.join(' '));
+    return;
+  }
+  sfx('heal');
+  for (let k = 0; k < 18; k++) puff(rnd(200, 316), rnd(60, 130), rnd(-0.2, 0.2), rnd(-0.4, -0.1), rnd(5, 9), '#ffe0b0', 60);
+  const notes = [];
+  if (s.revive) B.party.forEach(t => { if (t.ko) { t.ko = false; G.members[t.id].chill = Math.round(stats(t.id).maxChill * s.revive); notes.push(`${t.msg} is back up!`); } });
+  if (s.heal) { living().forEach(t => { const st = stats(t.id), c = G.members[t.id]; c.chill = Math.min(st.maxChill, c.chill + Math.round(st.maxChill * s.heal)); }); notes.push('The crew recovers CHILL.'); }
+  if (s.cure) { living().forEach(t => { t.par = 0; t.dry = 0; }); notes.push('Statuses cleared.'); }
+  if (s.regen) { B.regen = 3; notes.push('Healing for 3 turns.'); }
+  if (s.guard) { B.guardUp = 3; notes.push('GUARD up for 3 turns.'); }
+  if (s.screen) { B.screen = 3; notes.push('Smoke screen for 3 turns.'); }
+  await say(s.text + ' ' + notes.join(' '));
+}
 function randMember() { const l = living(); return l.length ? pick(l) : null; }
-async function hitOne(e, pw, verb) { const t = randMember(); if (!t) return; await lungeFoe(e); await say(`${e.name} ${verb}! ` + hurt(e, t, pw)); }
-async function hitAll(e, pw, verb) { await lungeFoe(e); const out = living().map(t => hurt(e, t, pw)); await say(`${e.name} ${verb}! ` + out.join(' ')); }
+async function hitOne(e, pw, verb) { const t = randMember(); if (!t) return; await brace(e); await lungeFoe(e); const s = hurt(e, t, pw); B.defMul = 1; await say(`${e.name} ${verb}! ` + s); }
+async function hitAll(e, pw, verb) { await brace(e); await lungeFoe(e); const out = living().map(t => hurt(e, t, pw)); B.defMul = 1; await say(`${e.name} ${verb}! ` + out.join(' ')); }
 async function statusOne(e, st, verb) {
   const t = randMember(); if (!t) return;
   await lungeFoe(e);
@@ -696,12 +861,12 @@ const AI = {
     if (B.turn % 4 === 3) { e.tele = true; return say('CRANE reaches for his cuffs...'); }
     if (e.hp < e.maxHp * 0.5 && (e.heals || 0) < 2 && Math.random() < 0.4) { e.heals = (e.heals || 0) + 1; e.hp = Math.min(e.maxHp, e.hp + 20); return say('CRANE radios for backup. A trooper tosses him a donut. +20!'); }
     if (Math.random() < 0.35) return statusOne(e, 'par', 'yells through a MEGAPHONE at');
-    const t = randMember(); await lungeFoe(e); let s = 'CRANE does a BATON COMBO! ' + hurt(e, t, 0.75); if (!t.ko) { await wait(8); s += ' ' + hurt(e, t, 0.75); } return say(s);
+    const t = randMember(); await brace(e); await lungeFoe(e); let s = 'CRANE does a BATON COMBO! ' + hurt(e, t, 0.75); if (!t.ko) { await wait(8); s += ' ' + hurt(e, t, 0.75); } B.defMul = 1; return say(s);
   },
   async hollis(e) {
     if (B.turn % 3 === 0 && adds(e) < 2) { summon('k9'); return say('SGT. HOLLIS whistles. A K-9 UNIT bounds in!'); }
     if (Math.random() < 0.3) return statusOne(e, 'par', 'points a RADAR GUN at');
-    const t = randMember(); await lungeFoe(e); let s = 'HOLLIS swings his FLASHLIGHT twice! ' + hurt(e, t, 0.7); if (!t.ko) { await wait(8); s += ' ' + hurt(e, t, 0.7); } return say(s);
+    const t = randMember(); await brace(e); await lungeFoe(e); let s = 'HOLLIS swings his FLASHLIGHT twice! ' + hurt(e, t, 0.7); if (!t.ko) { await wait(8); s += ' ' + hurt(e, t, 0.7); } B.defMul = 1; return say(s);
   },
   async marlowe(e) {
     const r = Math.random();
@@ -728,13 +893,22 @@ const AI = {
     if (e.tele) { e.tele = false; return hitAll(e, 1.4, 'swings the THRESHER'); }
     if (B.turn % 3 === 2) { e.tele = true; return say('THE COMBINE revs its engine. The blades start spinning...'); }
     if (Math.random() < 0.5) return hitAll(e, 0.75, 'HARVESTS everything in its path');
-    const t = randMember(); t.dry = 2; await lungeFoe(e); return say('THE COMBINE fires a GRAIN BLAST! ' + hurt(e, t, 1.2) + (t.ko ? '' : ` ${t.msg} gets COTTONMOUTH.`));
+    const t = randMember(); t.dry = 2; await brace(e); await lungeFoe(e); const gs = hurt(e, t, 1.2); B.defMul = 1; return say('THE COMBINE fires a GRAIN BLAST! ' + gs + (t.ko ? '' : ` ${t.msg} gets COTTONMOUTH.`));
   },
   async kask(e) {
     const n = e.phase2 && Math.random() < 0.6 ? 2 : 1;
     for (let k = 0; k < n; k++) {
       if (!living().length) return;
-      if (e.tele && B.turn > e.teleTurn) { e.tele = false; await hitOne(e, 2.1, 'executes the TAKEDOWN'); continue; }
+      if (e.tele && B.turn > e.teleTurn) {
+        e.tele = false;
+        if (G.flags.forgave && G.party.includes('strike') && !B.strikeSaved) {
+          B.strikeSaved = true; G.flags.strikeSaved = true;
+          await lungeFoe(e); sfx('hit'); B.shake = 12; B.hot = Math.min(100, B.hot + 40);
+          await talk(['KASK executes the TAKEDOWN... and STRIKE dives in front of it!', ['STRIKE', 'Told you I would make it right, Puf.'], 'Strike shakes it off. The crew is fired up. HOTBOX +40!']);
+          continue;
+        }
+        await hitOne(e, 2.1, 'executes the TAKEDOWN'); continue;
+      }
       if (!e.tele && B.turn % 4 === 3) { e.tele = true; e.teleTurn = B.turn; await say('KASK gives the ARREST ORDER. Something big is coming next turn...'); continue; }
       if (B.turn % 5 === 0 && adds(e) < 1) { summon('riot'); await say('KASK calls in a RIOT COP!'); continue; }
       if (e.hp < e.maxHp * 0.35 && !e.healed) { e.healed = true; e.hp = Math.min(e.maxHp, e.hp + 200); await say('KASK steadies herself. +200.'); continue; }
@@ -761,12 +935,22 @@ async function gainXp(n) {
 async function winBattle() {
   await wait(24);
   B.won = 1;
-  const xp = B.foes.reduce((a, f) => a + f.xpv, 0), cash = B.foes.reduce((a, f) => a + f.cashv, 0);
+  const hotCash = !B.boss && heatOf() >= 80;
+  const xp = B.foes.reduce((a, f) => a + f.xpv, 0), cash = Math.round(B.foes.reduce((a, f) => a + f.cashv, 0) * (hotCash ? 1.5 : 1));
   G.cash += cash;
   await say(B.boss ? `${B.foes[0].name} is beaten! Got ${xp} XP and $${cash}.` : `The Task Force retreats! Got ${xp} XP and $${cash}.`);
   if (!B.boss && Math.random() < 0.3) { const id = pick(['chips', 'drink', 'chips', 'burrito', 'drops']); G.inv[id] = (G.inv[id] || 0) + 1; await say('They dropped some ' + ITEMS[id].name + '!'); }
+  if (CH.npc && CH.npc.job && G.flags[jobKey()] === 'on') {
+    const n = B.foes.filter(f => f.key === CH.npc.job.foe).length;
+    if (n) {
+      G.kills[jobKey()] = (G.kills[jobKey()] || 0) + n;
+      if (G.kills[jobKey()] >= CH.npc.job.n && !G.flags[jobKey() + 'told']) { G.flags[jobKey() + 'told'] = true; await say(`SIDE JOB ${CH.npc.job.title} is done! Go see ${CH.npc.name}.`); }
+    }
+  }
   if (xp) await gainXp(xp);
+  const wasBoss = B.boss;
   await endBattle();
+  if (!wasBoss) await addHeat(7);
   return 'win';
 }
 async function endBattle() {
@@ -785,7 +969,7 @@ async function lose() {
   await card(`The Task Force takes $${lost} and lets you go with a warning. This time.\n\nYou wake up ${met ? 'at the smoke spot.' : 'back where you started.'}`, 'BUSTED.');
   SC = null;
   G.party.forEach(id => { const st = stats(id); G.members[id].chill = st.maxChill; G.members[id].haze = st.maxHaze; });
-  G.safe = 3;
+  G.safe = 3; G.heat = Math.min(heatOf(), 30);
   const p = met ? CH.spot : CH.start;
   pl.tx = p[0]; pl.ty = p[1]; pl.dir = p[2]; pl.moving = false; pl.prog = 0; resetTrail();
   state = 'world'; setSong('world', TRANS[G.ch]);
@@ -807,6 +991,7 @@ function update() {
   }
   for (let i = timers.length - 1; i >= 0; i--) if (--timers[i].f <= 0) { const t = timers.splice(i, 1)[0]; t.res(); }
   stepTweens();
+  if (ui.qte && !ui.qte.done && ++ui.qte.t >= ui.qte.dur) ui.qte.finish(false);
   shopUpdate();
   if (ui.text && ui.text.n < ui.text.total) { ui.text.n += ui.text.card ? 1 : 1.5; if (tick % 3 === 0 && !ui.text.card) sfx('type'); }
   for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.x += p.vx; p.y += p.vy; if (--p.life <= 0) puffs.splice(i, 1); }
@@ -1043,6 +1228,10 @@ function drawUI() {
       if (done && (tick >> 4) % 2) { R(302, 168, 7, 2, '#ffe14a'); R(303, 170, 5, 1, '#ffe14a'); R(304, 171, 3, 1, '#ffe14a'); }
     }
   }
+  drawHeat();
+  drawQte();
+  const b2 = ui.banner2;
+  if (b2 && b2.a > 0 && state === 'battle') alpha(Math.min(1, b2.a * 2), () => { R(0, 92, W, 22, '#0b0616'); R(0, 93, W, 20, '#ff5fae'); R(0, 95, W, 16, '#2a0a3a'); otxt('DUO MOVE: ' + b2.text, W / 2, 99, '#ffe14a', 8, 'center'); });
   drawCaption();
   if (ui.flash) R(0, 0, W, H, '#ffffff');
 }

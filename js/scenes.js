@@ -188,7 +188,7 @@ async function roadScene(n) {
   await wait(30);
   await fadeTo(1, 20);
   const v = { x: -80, speed: 3, smoke: 0, stopped: 0, sign: 400, walkers: n === 7 };
-  scene(t => {
+  const SC_road = t => {
     const sp = v.stopped ? 0 : v.speed;
     v.scroll = (v.scroll || 0) + sp; v.sign -= sp;
     bands(0, 0, W, 120, T.sky, 14);
@@ -225,19 +225,67 @@ async function roadScene(n) {
       if (v.smoke && t % 4 === 0) puff(v.x + 58, 128, rnd(-0.3, 0.3), -0.6, 5, '#6a6a70', 60);
     }
     if (n === 3 && v.lights) { sirenGlow(30, 130, t, 70); }
-  });
+  };
+  scene(SC_road);
   await fadeTo(0, 25);
   sfx('engine');
   if (!v.walkers) await tween(v, { x: 128 }, 70); else await wait(40);
   await wait(50);
   if (n === 3) v.lights = 1;
-  if (n === 6) { await CHAPTERS[n].intro(); }
-  else { await CHAPTERS[n].intro(); }
+  await CHAPTERS[n].intro();
+  if (SCANNER[n]) { await fadeTo(1, 20); await scannerScene(n); await fadeTo(1, 1); scene(SC_road); await fadeTo(0, 20); }
   if (n === 6) { v.smoke = 1; sfx('thud'); await tween(v, { speed: 0 }, 60); v.stopped = 1; await wait(60); }
   await fadeTo(1, 30);
   letterbox = 0;
 }
 
+// ---------- Task Force scanner chatter (chapters 4 to 7) ----------
+async function scannerScene(n) {
+  letterbox = 1;
+  scene(t => {
+    R(0, 0, W, H, '#07040e');
+    for (let y = 0; y < H; y += 3) R(0, y, W, 1, '#0d0818');
+    // command room wall of screens
+    for (let i = 0; i < 5; i++) { const x = 8 + i * 62; R(x, 18, 56, 36, OUT); R(x + 1, 19, 54, 34, (t + i * 20) % 90 < 4 ? '#3a6a8a' : '#10203a'); for (let k = 0; k < 4; k++) R(x + 4, 23 + k * 7, 20 + hash(i, k + (t >> 5)) % 26, 2, '#36d6c3'); }
+    R(8, 18 + 40, 304, 2, '#ff3a4a');
+    otxt('TASK FORCE  //  SECURE CHANNEL', W / 2, 64, (t >> 4) % 2 ? '#ff5a5a' : '#ffe14a', 8, 'center');
+    const talking = !!ui.text && (ui.text.name === 'KASK' || ui.text.name === 'VOSS');
+    drawPortraitBig(ui.text && ui.text.name === 'VOSS' ? 'voss' : 'kask', 128, 74, 1.3, false);
+    for (let i = 0; i < 24; i++) { const hgt = talking ? 2 + Math.abs(Math.sin(t / 3 + i)) * 10 : 1; R(20 + i * 3, 110 - hgt, 2, hgt, '#7affc0'); R(240 + i * 3, 110 - hgt, 2, hgt, '#7affc0'); }
+    sirenGlow(10, 100, t, 50, 0.08); sirenGlow(310, 100, t + 8, 50, 0.08);
+  });
+  sfx('blip');
+  await fadeTo(0, 20);
+  await talk(SCANNER[n]);
+  await fadeTo(1, 20);
+}
+// ---------- true ending: the Seven Seeds ----------
+async function seedsScene() {
+  setTheme(7); letterbox = 1;
+  const g = { k: 0 };
+  const cols = ['#ffb040', '#6a8aff', '#36d6c3', '#4ac84a', '#ff6a3a', '#ffe14a', '#e8f0ff'];
+  scene(t => {
+    bands(0, 0, W, 100, ['#3a4a9a', '#7a8ad0', '#c8d0f0'], 12);
+    for (let i = 0; i < 5; i++) { const x = i * 80 - 20, hh = 40 + (i % 2) * 12; for (let j = 0; j < hh; j++) R(x + 40 - j * 0.9, 96 - hh + j, j * 1.8 + 1, 1, j < 10 ? '#f4f8fc' : '#6a7ab0'); }
+    R(0, 96, W, 84, '#e8eef6'); R(0, 108, W, 20, '#6a4a3a'); for (let x = 0; x < W; x += 6) R(x, 108 + (hash(x, 3) % 4), 4, 2, '#8a6a4a');
+    for (let i = 0; i < 7; i++) {
+      const x = 34 + i * 42, base = 116, grow = clamp(g.k * 8 - i * 0.6, 0, 1), hgt = Math.round(grow * 30);
+      R(x - 4, base, 9, 3, '#4a3020');
+      if (hgt > 0) {
+        R(x, base - hgt, 2, hgt, '#3a8a3a');
+        for (let j = 0; j < 3 && hgt > 8 + j * 8; j++) { const ly = base - 8 - j * 8; R(x - 6 + j, ly, 6 - j, 2, cols[i]); R(x + 2, ly, 6 - j, 2, cols[i]); }
+        if (grow >= 1) { R(x - 1, base - hgt - 3, 4, 4, cols[i]); if ((t + i * 9) % 40 < 20) R(x, base - hgt - 5, 1, 1, '#ffffff'); }
+      }
+    }
+    if (t % 4 === 0) puff(rnd(0, W), rnd(0, 110), rnd(-0.2, 0.2), 0.3, 1, '#ffffff', 120);
+  });
+  await fadeTo(0, 40);
+  await card('Seven states. Seven rare strains, carried in a sandwich bag the whole way.\n\nThe crew digs seven holes in the first soft ground past the Line.', 'THE SEVEN SEEDS');
+  sfx('level');
+  await tween(g, { k: 1 }, 200);
+  await talk([['POPS', 'Florida Mango Haze. Bama Blue Dream. Delta Kush. Ozark OG.'], ['WREN', 'Route 66 Diesel. Prairie Gold. Rocky Mountain High.'], ['PUFINTON', 'Every state that tried to stop us, growing in one garden.'], ['JEAN', 'Then we come back every spring. All of us.']]);
+  await card('They call it the Seven Seeds garden. In a year, people come from every state to see it.\n\nThere is a sign at the gate. It says: FOR ANYONE STILL RUNNING.', 'TRUE ENDING');
+}
 // ---------- VS splash before a boss ----------
 async function vsSplash(boss) {
   const prev = state;
