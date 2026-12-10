@@ -67,7 +67,7 @@ function walkable(x, y) {
 }
 function save() {
   const pos = inShop ? { x: inShop.x, y: inShop.y, dir: inShop.dir } : { x: pl.tx, y: pl.ty, dir: pl.dir };
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ G, pos })); return true; } catch (e) { return false; }
+  try { localStorage.setItem(G.ep === 'vegas' ? VEGAS_KEY : SAVE_KEY, JSON.stringify({ G, pos })); return true; } catch (e) { return false; }
 }
 function readSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function applyState(data) {
@@ -216,6 +216,7 @@ async function run(fn) { busy = true; try { await fn(); } finally { busy = false
 // ================= world scripts =================
 function objective() {
   const n = G.ch, C = CH;
+  if (C.objective) return C.objective();
   if (!G.flags['met' + n]) return (C.arrive[0][1] || '').replace(/^\*bzzt\*\n/, '');
   if (!G.flags['beat' + n]) return `${C.host.name}: Get past ${C.boss.name} to leave ${C.state}. Aim for about LV ${C.rec} first. You are LV ${G.lv}.`;
   if (n < 7) return `${C.host.name}: The road out of ${C.state} is open. Keep going west.`;
@@ -323,6 +324,7 @@ async function bossTalk() {
   await talk(Bo.post);
   if (CH.afterBoss) await CH.afterBoss();
   if (G.ch === 7) { await ending(); return; }
+  if (G.ch === 8) { await vegasEnding(); return; }
   save();
 }
 async function ending() {
@@ -362,6 +364,7 @@ async function interact() {
 async function onStep() {
   const t = map[pl.ty][pl.tx];
   if (inShop) { if (t === 'M') await exitShop(); return; }
+  if (t === 'v' && CH.vision) { await CH.vision(pl.tx, pl.ty); return; }
   if (t === 'r') {
     map[pl.ty][pl.tx] = 'w'; G.flags['rare' + G.ch] = true; G.bonus++; sfx('level');
     for (let i = 0; i < 3; i++) spark(pl.tx * 16 + 8, pl.ty * 16, ['#ff6af0', '#ffe14a', '#36d6c3'][i]);
@@ -1070,10 +1073,11 @@ function drawWorld() {
   puffs.forEach(p => drawPuff({ ...p, x: p.x - camX, y: p.y - camY }));
   sparks.forEach(p => R(p.x - camX, p.y - camY, 2, 2, p.c));
   // ambient grade
-  const grade = { florida: ['#ffb070', 0.06], alabama: ['#ff8a40', 0.07], mississippi: ['#4a7a5a', 0.1], arkansas: ['#1a3a4a', 0.16], oklahoma: ['#ff7a3a', 0.08], kansas: ['#3a3a5a', 0.12], colorado: ['#5a8aff', 0.08] }[TH.name];
+  const grade = { florida: ['#ffb070', 0.06], alabama: ['#ff8a40', 0.07], mississippi: ['#4a7a5a', 0.1], arkansas: ['#1a3a4a', 0.16], oklahoma: ['#ff7a3a', 0.08], kansas: ['#3a3a5a', 0.12], colorado: ['#5a8aff', 0.08], vegas: ['#1a0a4a', 0.2] }[TH.name];
   if (grade) alpha(grade[1], () => R(0, 0, W, H, grade[0]));
   if (TH.name === 'arkansas' || TH.name === 'mississippi') for (let i = 0; i < 10; i++) { const fx = (hash(i, 7) % W + Math.sin(tick / 40 + i) * 20 + W) % W, fy = (hash(i, 11) % H + Math.cos(tick / 50 + i) * 14 + H) % H; if ((tick + i * 13) % 80 < 50) R(fx, fy, 1, 1, '#e8ff8a'); }
   if (TH.name === 'colorado') for (let i = 0; i < 40; i++) { const sx = (hash(i, 5) % W + tick * 0.3 + Math.sin(tick / 30 + i) * 6) % W, sy = (hash(i, 9) % H + tick * (0.5 + (i % 3) * 0.2)) % H; R(sx, sy, 1, 1, '#ffffff'); }
+  worldTrip();
   if (ui.warm) alpha(0.25, () => R(0, 0, W, H, '#ff9a4a'));
   // location banner
   const bn = ui.banner;
@@ -1254,10 +1258,18 @@ function render() {
 async function title() {
   state = 'title'; SC = null; fadeA = 0; letterbox = 0; setTheme(1); setSong('title');
   await new Promise(res => { waiter = b => { if (b === 'a' || b === 'start') { waiter = null; sfx('ok'); res(); } }; });
-  const saved = readSave();
-  const opts = saved ? ['CONTINUE', 'NEW TRIP'] : ['NEW TRIP'];
+  const saved = readSave(), vsave = readVegasSave();
+  const opts = (saved ? ['CONTINUE', 'NEW TRIP'] : ['NEW TRIP']).concat(['VEGAS EPISODE']);
   let i = -1;
-  while (i < 0) i = await menu(opts, { x: 116, y: 124, w: 88 });
+  while (true) {
+    i = await menu(opts, { x: 96, y: 112, w: 128 });
+    if (i < 0) continue;
+    if (opts[i] !== 'VEGAS EPISODE') break;
+    if (!vsave) { await fadeTo(1, 30); await startVegas(); return; }
+    const j = await menu(['CONTINUE VEGAS', 'START OVER', 'BACK'], { x: 96, y: 112, w: 128 });
+    if (j === 0) { await fadeTo(1, 30); applyState(vsave); state = 'world'; setSong('world'); await fadeTo(0, 30); await say('LAS VEGAS. ' + objective()); return; }
+    if (j === 1) { await fadeTo(1, 30); await startVegas(); return; }
+  }
   await fadeTo(1, 30);
   if (opts[i] === 'CONTINUE') {
     applyState(saved); state = 'world'; setSong('world', TRANS[G.ch]);

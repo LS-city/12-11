@@ -69,6 +69,7 @@
 <script src="js/scenes.js"></script>
 <script src="js/game.js"></script>
 <script src="js/dashop.js"></script>
+<script src="js/vegas.js"></script>
 <script>
   document.getElementById('sound').addEventListener('click', e => { audioInit(); setMuted(!muted); e.target.textContent = muted ? 'SOUND OFF' : 'SOUND ON'; e.target.setAttribute('aria-pressed', String(!muted)); e.target.blur(); });
   document.getElementById('full').addEventListener('click', e => { const el = document.documentElement; if (!document.fullscreenElement) el.requestFullscreen && el.requestFullscreen(); else document.exitFullscreen && document.exitFullscreen(); e.target.blur(); });
