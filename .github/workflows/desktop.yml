@@ -1,0 +1,33 @@
+name: Desktop builds
+# Builds the Windows and Linux desktop versions of 12/11.
+# Run it from the Actions tab (Run workflow) or by pushing a tag like v1.0.0.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            script: build:win:ci
+            name: windows
+          - os: ubuntu-latest
+            script: build:linux
+            name: linux
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run ${{ matrix.script }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 12-11-${{ matrix.name }}
+          path: desktop/dist/
