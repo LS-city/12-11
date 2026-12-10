@@ -12,6 +12,14 @@ Open `index.html` in any modern browser, or play online at https://ls-city.githu
 
 The original Game Boy version is in `classic/`.
 
+## Bonus episode: The Higher Power
+
+Pick **VEGAS EPISODE** on the title screen. It has its own save, so it never touches your main trip.
+
+Seven years before 12/11, Pufinton and his attorney Manny Ruiz roll into Las Vegas in a borrowed purple convertible to cover the Higher Power Expo for BLAZE MONTHLY. The whole Strip is tripping on little paper squares handed out by a guru called Saint Lucent. To get into his casino, the Oracle, Puf has to see three visions: the fountain (LSD), the desert garden (mushrooms) and the chapel (DMT). Each one changes how the world looks and teaches him a new move. Then he faces THE HIGHER POWER, a boss that switches between all three every few turns.
+
+New in Vegas: Manny (COUNSEL), the HIGH ROLLERS duo move, Lizard Loungers, Neon Moths, Pit Bosses, Hyper Elves, and a side job for Roxy at the Lizard Lounge.
+
 ## Controls
 
 | Action | Keyboard | Gamepad |
@@ -103,6 +111,7 @@ js/data.js       items, skills, crew, enemies and the 7-chapter story
 js/scenes.js     animated cutscenes
 js/game.js       world, dialogue, menus, battles, saving, main loop
 js/dashop.js     Da Shop, the mini-games and the ultimate moves
+js/vegas.js      bonus episode: The Higher Power (Las Vegas)
 classic/         the original Game Boy version
 ```
 
